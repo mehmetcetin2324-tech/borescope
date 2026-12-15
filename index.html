@@ -249,17 +249,31 @@ const css=document.createElement('style');css.textContent=`
 function gate(msg){
  let g=document.getElementById('sbGate');
  if(!g){g=document.createElement('div');g.id='sbGate';document.body.appendChild(g)}
- g.innerHTML=`<div class="box"><h1>Borescope Damage Evaluation</h1><p>Sign in with your company e-mail. You will receive a sign-in link; open it on this device.</p>
- <form id="sbForm" class="row"><input id="sbMail" type="email" required autocomplete="email" placeholder="name@company.com" aria-label="E-mail"><button class="btn pri" type="submit">Send sign-in link</button></form>
- <p id="sbMsg" role="status">${esc(msg||'')}</p></div>`;
- g.querySelector('#sbForm').onsubmit=async e=>{e.preventDefault();const m=g.querySelector('#sbMail').value.trim(),o=g.querySelector('#sbMsg');o.textContent='Sending…';
-  const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});
-  o.textContent=error?(/not allowed|Database error/i.test(error.message)?'This e-mail address is not allowed. Ask the engine and borescope coordinator for access.':'Could not send the link: '+error.message):'Check your inbox and open the link. You can close this tab.'};
+ g.innerHTML=`<div class="box"><h1>Borescope Damage Evaluation</h1><p>Sign in with your company e-mail and password.</p>
+ <form id="sbForm" style="display:grid;gap:10px"><input id="sbMail" type="email" required autocomplete="username" placeholder="name@sunexpress.com" aria-label="E-mail"><input id="sbPw" type="password" required autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="btn pri" type="submit">Sign in</button></form>
+ <p id="sbMsg" role="status">${esc(msg||'')}</p><p style="font-size:14px">Forgot your password? <button class="btn" id="sbLink" type="button" style="min-height:32px;padding:4px 10px">E-mail me a sign-in link</button></p></div>`;
+ const o=g.querySelector('#sbMsg'),mail=()=>g.querySelector('#sbMail').value.trim();
+ g.querySelector('#sbForm').onsubmit=async e=>{e.preventDefault();o.textContent='Signing in…';
+  const {error}=await sb.auth.signInWithPassword({email:mail(),password:g.querySelector('#sbPw').value});
+  if(error){o.textContent=/invalid/i.test(error.message)?'E-mail or password is wrong.':'Could not sign in: '+error.message;return}location.reload()};
+ g.querySelector('#sbLink').onclick=async()=>{if(!mail()){o.textContent='Enter your e-mail first.';return}o.textContent='Sending…';try{localStorage.setItem('bsi-pw-reset','1')}catch(e){}
+  const {error}=await sb.auth.signInWithOtp({email:mail(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+  o.textContent=error?'Could not send the link ('+error.message+'). Ask the coordinator to reset your password.':'Check your inbox and open the link on this device. Then set a new password.'};
 }
+function pwChange(){return new Promise(res=>{
+ const g=document.createElement('div');g.id='sbGate';document.body.appendChild(g);
+ g.innerHTML=`<div class="box"><h1>Set your own password</h1><p>Choose a new password before you start (at least 10 characters). The first password you received stops working.</p>
+ <form id="sbPf" style="display:grid;gap:10px"><input id="sbP1" type="password" required minlength="10" autocomplete="new-password" placeholder="New password" aria-label="New password"><input id="sbP2" type="password" required minlength="10" autocomplete="new-password" placeholder="Repeat new password" aria-label="Repeat new password"><button class="btn pri" type="submit">Save password</button></form><p id="sbPm" role="status"></p></div>`;
+ g.querySelector('#sbPf').onsubmit=async e=>{e.preventDefault();const a=g.querySelector('#sbP1').value,b=g.querySelector('#sbP2').value,m=g.querySelector('#sbPm');
+  if(a!==b){m.textContent='The two passwords are not the same.';return}if(a.length<10){m.textContent='Use at least 10 characters.';return}
+  m.textContent='Saving…';const {error}=await sb.auth.updateUser({password:a,data:{must_change:false}});
+  if(error){m.textContent='Could not save: '+error.message;return}g.remove();history.replaceState(null,'',location.pathname);res()}})}
 const ready=(async()=>{
  const {data:{session}}=await sb.auth.getSession();
  if(!session){gate();await new Promise(()=>{})}
  me=session.user;
+ let rs=false;try{rs=localStorage.getItem('bsi-pw-reset')==='1';localStorage.removeItem('bsi-pw-reset')}catch(e){}
+ if(me.user_metadata?.must_change||rs)await pwChange();
  const {data}=await sb.from('members').select('role').eq('user_id',me.id).maybeSingle();role=data?.role||null;
  if(!role){gate('Your account has no access yet. Ask the coordinator.');await sb.auth.signOut();await new Promise(()=>{})}
  const bar=document.createElement('div');bar.id='sbBar';bar.innerHTML=`<span>${esc(me.email)} · ${esc({view:'Viewer',interact:'Technician',admin:'Coordinator'}[role])}</span><button class="btn" id="sbOut">Sign out</button>`;
@@ -323,6 +337,9 @@ async function adminPanel(){
  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><input id="sbEm" type="email" placeholder="Single e-mail address" aria-label="Single e-mail"><select id="sbEmR" aria-label="Role"><option value="interact">Technician</option><option value="view">Viewer</option><option value="admin">Coordinator</option></select><button class="btn" id="sbEmAdd">Allow address</button></div>
  <p id="sbEms" class="sub"></p>
  <div class="scroll"><table><thead><tr><th>Member</th><th>Role</th><th></th></tr></thead><tbody id="sbMem"></tbody></table></div>
+ <h4 style="margin:18px 0 6px">Accounts and first passwords</h4><p class="sub">Creates an account with a first password for every allowed address that has no account yet. Each person must set their own password at first sign-in. The first passwords are shown only here and only once: send each person their message, then close this page.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="sbAcc">Create accounts and first passwords</button><input id="sbRe" type="email" placeholder="E-mail to reset" aria-label="E-mail to reset" style="flex:1 1 220px"><button class="btn" id="sbReGo">New first password</button></div>
+ <p id="sbAccMsg" class="sub"></p><div id="sbAccOut"></div>
  <h4 style="margin:18px 0 6px">Import backup</h4><p class="sub">Paste the JSON copied with "Copy all data (JSON) for the web version" in the Claude version. Existing rows with the same id are replaced. Photos stay in the Claude version.</p>
  <textarea id="sbImp" rows="4" aria-label="Backup JSON"></textarea><div style="margin-top:8px"><button class="btn pri" id="sbImpGo">Import backup</button> <span id="sbImpMsg" class="sub"></span></div>
  </div>`;
@@ -346,6 +363,19 @@ async function adminPanel(){
   const put=async(t,rows,f)=>{for(let i=0;i<rows.length;i+=200){const {error}=await sb.from(t).upsert(rows.slice(i,i+200).map(r=>({id:String(r.id),data:f?f(r.data):r.data})));if(error)throw error}};
   try{o.textContent='Importing…';await put('limits',j.limits||[]);await put('glossary',j.glossary||[],strip);await put('findings',j.findings||[],strip);
    o.textContent=`Imported ${(j.limits||[]).length} limits, ${(j.findings||[]).length} findings, ${(j.glossary||[]).length} glossary entries.`;$('sbImp').value=''}catch(x){o.textContent='Import failed: '+x.message}};
+ const APP=location.origin+location.pathname;
+ const msgTxt=r=>`Merhaba ${r.name||''},\n\nBorescope Damage Evaluation programına erişimin açıldı.\n\nAdres: ${APP}\nKullanıcı adı: ${r.email}\nİlk şifre: ${r.password}\n\nİlk girişte kendi şifreni belirlemen istenecek. Bu e-postayı kimseyle paylaşma.\n\nMehmet Çetin\nEngine & Borescope Coordinator`;
+ const SUBJ='Borescope Damage Evaluation - erişim bilgileri';
+ const show=res=>{const made=res.filter(r=>r.password),ex=res.filter(r=>r.status==='exists'),er=res.filter(r=>r.status==='error');
+  $('sbAccMsg').textContent=`${made.length} first password(s) created${ex.length?`, ${ex.length} already had an account`:''}${er.length?`, ${er.length} failed: `+er.map(r=>r.email+' ('+r.error+')').join('; '):''}.`;
+  $('sbAccOut').innerHTML=made.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn" id="sbCpAll">Copy all as a list</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>E-mail</th><th>First password</th><th></th></tr></thead><tbody>${made.map((r,i)=>`<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><code>${esc(r.password)}</code></td><td style="white-space:nowrap"><a class="btn" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(SUBJ)}&body=${encodeURIComponent(msgTxt(r))}">Open e-mail</a> <button class="btn" data-cp="${i}">Copy message</button> <span data-ok="${i}"></span></td></tr>`).join('')}</tbody></table></div>`:'';
+  const cp=async(t,el)=>{try{await navigator.clipboard.writeText(t);if(el)el.textContent='Copied'}catch(e){if(el)el.textContent='Copy blocked'}};
+  $('sbAccOut').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>cp(msgTxt(made[b.dataset.cp]),$('sbAccOut').querySelector(`[data-ok="${b.dataset.cp}"]`)));
+  const all=$('sbAccOut').querySelector('#sbCpAll');if(all)all.onclick=()=>cp(made.map(r=>`${r.name}\t${r.email}\t${r.password}`).join('\n'),null).then(()=>all.textContent='Copied')};
+ const call=async body=>{$('sbAccMsg').textContent='Working…';const {data,error}=await sb.functions.invoke('accounts',{body});
+  if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}$('sbAccMsg').textContent='Failed: '+m;return}show(data.results||[]);load()};
+ $('sbAcc').onclick=()=>call({action:'create'});
+ $('sbReGo').onclick=()=>{const v=$('sbRe').value.trim().toLowerCase();if(v)call({action:'reset',email:v})};
  load();
 }
 })();
