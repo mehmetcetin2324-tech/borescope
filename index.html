@@ -257,7 +257,7 @@ function gate(msg){
   const {error}=await sb.auth.signInWithPassword({email:mail(),password:g.querySelector('#sbPw').value});
   if(error){o.textContent=/invalid/i.test(error.message)?'E-mail or password is wrong.':'Could not sign in: '+error.message;return}location.reload()};
  g.querySelector('#sbLink').onclick=async()=>{if(!mail()){o.textContent='Enter your e-mail first.';return}o.textContent='Sending…';try{localStorage.setItem('bsi-pw-reset','1')}catch(e){}
-  const {error}=await sb.auth.signInWithOtp({email:mail(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+  const {error}=await sb.auth.signInWithOtp({email:mail(),options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
   o.textContent=error?'Could not send the link ('+error.message+'). Ask the coordinator to reset your password.':'Check your inbox and open the link on this device. Then set a new password.'};
 }
 function pwChange(){return new Promise(res=>{
