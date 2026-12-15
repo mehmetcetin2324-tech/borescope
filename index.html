@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borescope Damage Evaluation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: shop-floor clinical — precise, calm, nothing decorative.
+   IDEA: the engine gas-path cross-section on a borescope work card; each stage is a tab you pick.
+   PICTURE: a stage strip drawn as blade silhouettes, cold section steel-blue, hot section heat-orange.
+   COLOUR/TYPE: graphite + titanium white, blue cold / orange hot, green-amber-red verdicts; Barlow family.
+   LAYOUT: engine strip on top, evaluator + live verdict beside it, then findings log, limits library, glossary. */
+:root{color-scheme:light dark;--zb:light-dark(#b9c2cc,#4a5562);--bg:light-dark(#f7f1e3,#0f1216);--panel:light-dark(#fffaf0,#181c22);--ink:light-dark(#1f1a14,#e8ebef);--mut:light-dark(#6b6052,#9aa4b1);--line:light-dark(#e8dcc6,#2a3038);--band:#161b22;--cold:#2f74c0;--hot:#e0621a;--ok:#1f9d55;--warn:#d69e00;--bad:#d1342f;--sel:light-dark(#151a21,#ffffff)}
+:root{--field:light-dark(#ffffff,#232a33);--fline:light-dark(#a8957a,#5a6676);--ffocus:light-dark(#fffdf3,#27303b);--ffill:light-dark(#fff6dc,#2a2f26)}
+:root[data-bg=blue]{--fline:light-dark(#7f9ab8,#5a6676);--ffocus:light-dark(#fbfdff,#27303b);--ffill:light-dark(#e6f0ff,#25303d);--bg:light-dark(#e8f1fa,#0f1216);--panel:light-dark(#f7fbff,#181c22);--ink:light-dark(#151a21,#e8ebef);--mut:light-dark(#55657a,#9aa4b1);--line:light-dark(#cfdcea,#2a3038)}
+.bgsw{display:flex;gap:6px;align-items:center;font-size:13px;color:#aab3bf;margin-top:10px}.bgsw button{width:28px;height:28px;min-height:0;border-radius:50%;border:2px solid #5b6573;cursor:pointer;padding:0}.bgsw button[aria-pressed=true]{border-color:#fff;outline:2px solid #fff;outline-offset:1px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:26px;margin-bottom:12px}h3{font-size:18px}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.btn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.stg:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--fline);background:var(--field);color:var(--ink);width:100%;box-shadow:inset 0 1px 2px rgb(0 0 0/.06);transition:border-color .12s,background .12s}
+input:hover,select:hover,textarea:hover{border-color:var(--cold)}
+input:focus,select:focus,textarea:focus{border-color:var(--cold);background:var(--ffocus)}
+input:not(:placeholder-shown):not([type=file]):not([type=checkbox]),textarea:not(:placeholder-shown){background:var(--ffill)}
+input[type=file]{border:0;background:none;box-shadow:none}
+label{font-weight:600}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px}.scroll{overflow-x:auto}pre{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.p-ok{background:var(--ok)}.p-warn{background:var(--warn);color:#1a1300}.p-bad{background:var(--bad)}.p-cis{background:#c4570f}.p-na{background:#6b7480}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#eef1f4}
+.top .row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(30px,4.4vw,46px)}.top p{margin:8px 0 0;color:#aab3be;max-width:70ch}
+.seg{display:flex;border:1px solid #3a424d;border-radius:10px;overflow:hidden}
+.seg button{font:700 16px "Barlow Semi Condensed",sans-serif;min-height:46px;padding:0 20px;background:transparent;color:#cfd5dc;border:0;cursor:pointer}
+.seg button[aria-pressed=true]{background:#eef1f4;color:#161b22}
+.warnline{margin-top:18px;padding:10px 14px;border-left:4px solid var(--warn);background:#232a33;color:#e9dfc0;font-size:15px;border-radius:0 8px 8px 0}
+.strip{margin-top:22px;display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.mod{flex:none;display:grid;gap:6px;scroll-snap-align:start}
+.mod .mh{font:600 13px "Barlow Semi Condensed",sans-serif;color:#aab3be;white-space:nowrap}
+.stgs{display:flex;gap:4px;align-items:flex-end;height:150px}
+.stg{position:relative;width:34px;border:0;border-radius:6px 6px 3px 3px;cursor:pointer;color:#fff;font:700 13px "Barlow Semi Condensed",sans-serif;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;transition:transform .15s}
+.stg.c{background:linear-gradient(180deg,#5d9be0,var(--cold) 60%,#1f4f86)}.stg.h{background:linear-gradient(180deg,#f59a5c,var(--hot) 60%,#9c3d0b)}
+.stg.fan{width:60px}.stg.cc{width:56px;border-radius:14px}
+.stg[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px;transform:translateY(-4px)}
+.stg .dot{position:absolute;top:5px;left:50%;translate:-50% 0;width:8px;height:8px;border-radius:50%;background:#fff;opacity:.9}
+.stg .cnt{position:absolute;top:-9px;right:-7px;background:var(--bad);border-radius:99px;font-size:11px;padding:0 5px;line-height:17px}
+.step1{margin-top:18px;background:#1f262f;border:1px solid #3a424d;border-radius:12px;padding:16px}
+.step1 h3{color:#fff;font-size:20px}.step1 p{margin:4px 0 12px;font-size:15px}
+.cfgs{display:flex;flex-wrap:wrap;gap:8px}.cfgs button{font:700 16px "Barlow Semi Condensed",sans-serif;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid #4a535f;background:transparent;color:#e6eaee;cursor:pointer}
+.cfgs button[aria-pressed=true]{background:#eef1f4;color:#161b22;border-color:#eef1f4}.cfgs button:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+.cfgok{margin-top:12px;font-size:15px;color:#9fe0b6}.cfgok.no{color:#f3c76b}
+.strip.locked{opacity:.35;pointer-events:none;filter:grayscale(.6)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:13px;color:#aab3be}
+</style>
+<header class="band top"><div class="wrap">
+ <div class="row">
+  <div><h1>Borescope damage evaluation</h1>
+  <p>Select the stage and measure the damage you found. The page checks your measurement against the limits the coordinator entered from the AMM and adds the finding to the shared log.</p></div>
+  <div class="seg" role="group" aria-label="Engine type"><button id="e-cfm" aria-pressed="true">CFM56-7B · 737NG</button><button id="e-leap" aria-pressed="false">LEAP-1B · 737 MAX</button></div>
+ </div>
+ <div class="bgsw" role="group" aria-label="Page background">Background <button data-bg="cream" title="Cream" aria-label="Cream background" style="background:#f7f1e3"></button><button data-bg="blue" title="Light blue" aria-label="Light blue background" style="background:#e8f1fa"></button></div>
+ <div class="warnline">This page is a decision aid, not an approved document. Always verify limits and task numbers against the current AMM revision before any serviceability decision.</div>
+ <div class="step1" id="step1"><h3 id="s1Title">Step 1 · Confirm engine configuration</h3><p id="s1Help">Check the engine data plate or engine records and select the configuration of the engine you are inspecting. AMM limits differ between configurations.</p><div class="cfgs" id="cfgs"></div><div class="cfgok no" id="cfgOk">No configuration confirmed: stages are locked.</div></div>
+ <div class="strip locked" id="strip" aria-label="Engine stages"></div>
+ <div class="legend"><span>Blue: cold section</span><span>Orange: hot section</span><span>● limits defined</span><span><b style="color:#ff7a75">number</b>: open findings</span></div>
+</div></header>
+
+<style>
+.eval{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sub{color:var(--mut);font-size:15px;margin:2px 0 14px}
+.verdict{border-radius:12px;padding:22px;color:#fff;background:#4b5563}
+.verdict.ok{background:var(--ok)}.verdict.warn{background:var(--warn);color:#1a1300}.verdict.bad{background:var(--bad)}.verdict.cis{background:#c4570f}
+.verdict .big{font:700 clamp(28px,4vw,40px)/1.05 "Barlow Semi Condensed",sans-serif}
+.verdict p{margin:8px 0 0}.rows{margin-top:14px;display:grid;gap:10px}
+.lrow{background:var(--panel);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:15px;border-left:5px solid #6b7480}
+.lrow.ok{border-color:var(--ok)}.lrow.warn{border-color:var(--warn)}.lrow.bad{border-color:var(--bad)}.lrow.cis{border-color:#c4570f}
+.lrow small{color:var(--mut);display:block}
+.ph{margin-top:12px;border:2px dashed var(--line);border-radius:10px;padding:12px;display:grid;gap:10px}.ph input{border:0;padding:0;min-height:0}.thumbs{display:flex;flex-wrap:wrap;gap:8px}.thumbs figure{margin:0;position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block;border:1px solid var(--line)}.thumbs button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-weight:700;cursor:pointer}
+.lt{display:flex;flex-wrap:wrap;gap:4px}.lt button{padding:0;border:0;background:none;cursor:pointer}.lt img{width:52px;height:52px;object-fit:cover;border-radius:6px;display:block;border:1px solid var(--line)}
+.lb{position:fixed;inset:0;background:rgba(5,8,12,.88);display:grid;place-items:center;z-index:50;padding:16px}.lb[hidden]{display:none}.lb img{max-width:100%;max-height:82vh;border-radius:8px}.lb .bar{display:flex;gap:10px;justify-content:center;margin-top:12px}.lb .bar span{color:#dde3ea;align-self:center;font-size:14px}
+.im{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}.im h3{margin-bottom:4px}.im .row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}.im .row label{flex:1 1 260px}
+.flist{margin-top:10px;display:grid;gap:6px;max-height:300px;overflow:auto}.flist div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}.flist span{overflow-wrap:anywhere}.flist .btn{min-height:38px;padding:0 12px;font-size:14px}
+.zref{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);--zb:light-dark(#b9c2cc,#4a5562)}
+.zhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:15px}.zhead span{color:var(--mut);font-size:13px}
+.zgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:8px;align-items:start}.zgrid svg{width:100%;height:auto;font-family:Barlow,sans-serif}
+.ztab{font-size:13px;margin:4px 0 6px}.ztab th,.ztab td{padding:4px 6px}.ztab .zcur td{background:color-mix(in srgb,var(--hot) 22%,transparent);font-weight:700}.ztips{margin:8px 0;font-size:13.5px}.ztips ul{margin:4px 0 0;padding-left:18px}.ztips li{margin-bottom:4px}
+.zdef p{margin:0 0 8px;font-size:14px;line-height:1.45}.zdef b{display:block}.zsrc{color:var(--mut);font-size:12.5px!important}
+@media(max-width:1100px){.zgrid{grid-template-columns:1fr}}
+.ammref{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;font-size:14px}.ammref span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}.ammref b{font-weight:700}
+.upper{margin-top:14px;background:rgba(0,0,0,.18);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.upper div small{display:block;font-size:12px;opacity:.85}.upper div b{font:700 22px 'Barlow Semi Condensed',sans-serif;white-space:nowrap}
+.uprow{display:block;margin-top:4px;font-weight:600}
+@media(max-width:860px){.eval{grid-template-columns:1fr}}
+@media(max-width:480px){.g3,.g2{grid-template-columns:1fr 1fr}}
+</style>
+<section class="band"><div class="wrap eval">
+ <div class="card">
+  <h2 id="selTitle">Select a stage</h2><div class="sub" id="selSub">Tap a stage on the engine strip above.</div>
+  <div class="g2">
+   <label>Part<select id="f-part"></select></label>
+   <label>Damage type<select id="f-dmg"></select></label>
+   <label>Location (zone)<select id="f-zone"></select></label>
+   <label>Unit<select id="f-unit"><option value="mm">mm</option><option value="in">inch</option></select></label>
+  </div>
+  <div class="ammref" id="ammRef"></div>
+  <div class="zref" id="zoneRef" hidden></div>
+  <h3 style="margin:18px 0 8px">Measurements</h3>
+  <div class="g3">
+   <label>Length<input id="m-length" type="number" step="any" inputmode="decimal"></label>
+   <label>Depth<input id="m-depth" type="number" step="any" inputmode="decimal"></label>
+   <label>Width<input id="m-width" type="number" step="any" inputmode="decimal"></label>
+   <label>Area (unit²)<input id="m-area" type="number" step="any" inputmode="decimal"></label>
+   <label>Count<input id="m-count" type="number" step="1" inputmode="numeric"></label>
+   <label>% of chord<input id="m-pct" type="number" step="any" inputmode="decimal"></label>
+   <label>Distance to nearest edge<input id="m-edge" type="number" step="any" inputmode="decimal"></label>
+   <label>Cooling hole rows (count)<input id="m-rows" type="number" step="1" inputmode="numeric"></label>
+   <label>Liner panels crossed (count)<input id="m-panels" type="number" step="1" inputmode="numeric"></label>
+   <label>Dilution lands (count)<input id="m-lands" type="number" step="1" inputmode="numeric"></label>
+  </div>
+  <h3 style="margin:18px 0 8px">Record finding</h3>
+  <div class="g3">
+   <label>Registration<input id="r-tail" placeholder="TC-S.."></label>
+   <label>ESN<input id="r-esn"></label>
+   <label>Position<select id="r-pos"><option>1 (LH)</option><option>2 (RH)</option></select></label>
+  </div>
+  <label style="margin-top:12px">Note<textarea id="r-note" rows="2"></textarea></label>
+  <div class="ph" id="phBox"><label>Damage photos (JPEG)<input type="file" id="r-photo" accept="image/jpeg,.jpg,.jpeg" multiple></label><div class="thumbs" id="thumbs"></div><small class="sub" id="phNote" style="margin:0">Up to 8 photos per finding. Large photos are reduced automatically before upload.</small></div>
+  <div class="im" id="imBox"><h3>Inspection Manager (IQ Mentor+)</h3><div class="sub" id="imNote" style="margin:0">Checking desktop app…</div><div id="imTools" hidden>
+   <div class="row"><label>Inspection Manager program<input id="imExe"></label><button class="btn pri" id="imOpen">Open Inspection Manager</button></div>
+   <div class="row"><label>Photo / video folder (Mentor exports)<input id="imDir" placeholder="C:\Users\...\Pictures\Borescope"></label><button class="btn" id="imList">List images</button></div>
+   <div class="flist" id="imFiles"></div></div><div id="imInstall"></div></div>
+  <div class="chk" id="chkBox" hidden></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="saveF">Save finding</button><button class="btn" id="clearF">Clear form</button><span id="saveMsg" class="sub" style="margin:0;align-self:center"></span></div>
+ </div>
+ <div>
+  <div class="verdict" id="verdict"><div class="big">Awaiting measurement</div><p>Enter stage, part, damage type and at least one measurement.</p></div>
+  <div class="rows" id="limRows"></div>
+ </div>
+</div></section>
+
+<style>.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.tools input,.tools select{width:auto;flex:1 1 160px}</style>
+<section class="band" style="padding-top:0"><div class="wrap card">
+ <h2>Findings log</h2><div class="sub" id="fNote">Findings saved by every technician appear here for everyone.</div>
+ <div class="tools"><input id="q" placeholder="Search ESN, registration or stage"><select id="qs"><option value="">All results</option><option value="bad">Beyond limits</option><option value="warn">Re-inspect</option><option value="cis">CIS</option><option value="ok">Serviceable</option><option value="na">No limit</option></select></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Aircraft / ESN</th><th>Engine</th><th>Stage · part</th><th>Damage</th><th>Measurement</th><th>Result</th><th>Photos</th><th>Recorded by</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
+</div></section>
+
+<style>.lf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}@media(max-width:760px){.lf{grid-template-columns:1fr 1fr}}/* report check */
+.chk{margin-top:14px;border-radius:10px;border:1.5px solid #c98a12;background:light-dark(#fff4d6,#3a2f12);padding:10px 14px}
+.chk h4{margin:0 0 6px;font-size:15px}.chk ul{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px}.chk li.err{color:light-dark(#9b1c1c,#ff9b9b);font-weight:600}
+.chk.okc{border-color:var(--ok);background:light-dark(#e9f6ec,#16301d)}
+small.oi{display:block;margin-top:4px;font-size:12.5px;color:light-dark(#8a5a00,#f0c060)}
+small.ivl{display:block;margin-top:6px;font-weight:600;font-size:13px;line-height:1.3;max-width:220px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.fold{border:1px solid var(--line,#c9d1da);border-radius:10px;background:var(--bg);margin-top:14px}
+.fold>summary{list-style:none;padding:0 14px;gap:10px;user-select:none}.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;flex:none}
+.fold[open]>summary::before{transform:rotate(45deg)}
+.fold>summary .hint{margin-left:auto;font-weight:400;font-size:13px;opacity:.7}.fold>summary .hint::after{content:'Show'}.fold[open]>summary .hint::after{content:'Hide'}
+.fold>.fb{padding:0 14px 14px}</style>
+<section class="band" style="padding-top:0"><div class="wrap card">
+ <h2>Limits library</h2>
+ <div class="sub" id="libNote">Limits are entered from the AMM by the engine coordinator; technicians can only read them. Every row carries its AMM task number and revision.</div>
+ <div id="editor" hidden>
+  <div class="exp" id="expBox" style="margin-bottom:14px"><button class="btn" id="expBtn">Copy all data (JSON) for the web version</button> <span class="sub" id="expMsg" style="margin:0"></span><textarea id="expTxt" rows="3" hidden readonly style="margin-top:8px"></textarea></div>
+  <div class="lf">
+   <label>Engine<select id="l-eng"><option value="cfm">CFM56-7B</option><option value="leap">LEAP-1B</option></select></label>
+   <label>Configuration<select id="l-cfg"><option value="all">All configurations</option><option value="sacdac">SAC / DAC</option><option value="ti7be">Tech Insertion (/3) / 7BE</option><option value="pre454">LEAP PRE SB 72-0454</option><option value="post454">LEAP POST SB 72-0454</option></select></label>
+   <label>Stage<select id="l-stg"></select></label>
+   <label>Part<select id="l-part"></select></label>
+   <label>Damage type<select id="l-dmg"></select></label>
+   <label>Zone<select id="l-zone"></select></label>
+   <label>Measured<select id="l-meas"></select></label>
+   <label>Unit<select id="l-unit"><option value="mm">mm</option><option value="in">inch</option></select></label>
+   <label>Serviceable ≤<input id="l-svc" type="number" step="any"></label>
+   <label>Re-inspect ≤<input id="l-ri" type="number" step="any"></label>
+   <label>Re-inspection interval<input id="l-int" placeholder="e.g. 250 FC"></label>
+   <label>Re-inspect 2 ≤<input id="l-ri2" type="number" step="any"></label>
+   <label>Re-inspection 2 interval<input id="l-int2" placeholder="e.g. 100 FC"></label>
+   <label>CIS ≤<input id="l-cis" type="number" step="any"></label>
+   <label>CIS limit<input id="l-cisint" placeholder="e.g. 25 cycles, one-time"></label>
+   <label>Either-or group<input id="l-alt" placeholder="same text = any one row may pass"></label>
+   <label>Larger value is better<select id="l-inv"><option value="">No</option><option value="1">Yes (e.g. distance, rows remaining)</option></select></label>
+   <label>If beyond limits<input id="l-act" placeholder="e.g. Engine removal"></label>
+   <label>AMM task<input id="l-amm" placeholder="72-00-00-..."></label>
+   <label>AMM page / figure<input id="l-page" placeholder="e.g. Page 601, Fig. 602"></label>
+   <label>Revision<input id="l-rev"></label>
+   <label style="grid-column:span 2">Note<input id="l-note"></label>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="lSave">Save limit</button><button class="btn" id="lReset">New row</button><span id="lMsg" class="sub" style="margin:0;align-self:center"></span></div>
+  <details class="fold" id="impFold"><summary>Bulk import from NotebookLM (JSON)<span class="hint"></span></summary><div class="fb">
+   <p class="sub">Copy the request below into NotebookLM, paste the JSON it returns into the box and import it. Check every row against the AMM before importing.</p>
+   <div style="display:flex;gap:10px;margin-bottom:8px"><button class="btn" id="cpPrompt">Copy request</button></div>
+   <pre id="prompt" style="background:var(--bg);padding:12px;border-radius:8px;font-size:13px;white-space:pre-wrap"></pre>
+   <textarea id="imp" rows="6" placeholder='[{"eng":"cfm","stg":"hpc1","part":"blade",...}]'></textarea>
+   <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" id="doImp">Import</button><span id="impMsg" class="sub" style="margin:0;align-self:center"></span></div>
+  </div></details>
+ </div>
+ <details class="fold" id="limFold"><summary>Limits library · search<span class="hint"></span></summary><div class="fb">
+ <div class="tools"><input id="lq" placeholder="Search limits"></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Engine · stage</th><th>Part · damage · zone</th><th>Measured</th><th>Serviceable ≤</th><th>Re-inspect / CIS</th><th>Beyond limits</th><th>AMM · page · rev</th><th></th></tr></thead><tbody id="lBody"></tbody></table></div>
+ </div></details>
+</div></section>
+
+<style>.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}.gcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}.gfig svg{width:100%;height:auto;max-height:120px;display:block;margin-bottom:6px}.gl b{display:block}.gl span{color:var(--mut);font-size:15px}.gph{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.gph figure{margin:0;position:relative;width:96px}.gph button[data-gph]{padding:0;border:0;background:none;cursor:pointer}.gph img{width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}.gph figcaption{font-size:11.5px;color:var(--mut);line-height:1.25;margin-top:2px}.gdel{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-weight:700;cursor:pointer}.gadd{display:grid;gap:6px;margin-top:10px}.gadd input{min-height:40px;font-size:14px}.gadd .btn{display:flex;align-items:center;justify-content:center;min-height:40px;font-size:14px}</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Damage type glossary</h2><div class="sub" id="glNote">General definitions with a schematic of each damage type; the AMM definitions govern for classification. Example photos are added by the engine coordinator from SunExpress borescope findings.</div>
+ <div class="gl" id="gloss"></div>
+</div></section>
+
+<div class="lb" id="lb" hidden role="dialog" aria-label="Photo viewer"><div><img id="lbImg" alt="Damage photo"><div class="bar"><button class="btn" id="lbPrev">Previous</button><span id="lbCap"></span><button class="btn" id="lbNext">Next</button><button class="btn pri" id="lbClose">Close</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script>window.SB_CONFIG={url:'https://temizbyqhcdgcvwkhwkz.supabase.co',key:'sb_publishable_m7KTkBAG62bnArhsRyo-Wg_rSV0kYGj'};</script>
+<script>/* Supabase adapter: gives the page the same claude.use() interface it has as a Claude artifact. */
+(function(){
+const CFG=window.SB_CONFIG;window.__web=true;
+const sb=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+window.__sb=sb;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let me=null,role=null;
+
+/* ---------- sign-in screen ---------- */
+const css=document.createElement('style');css.textContent=`
+#sbGate{position:fixed;inset:0;z-index:999;background:var(--bg);display:grid;place-items:center;padding:20px}
+#sbGate .box{max-width:420px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px}
+#sbGate h1{font-size:28px;line-height:1.1;margin:0 0 6px}#sbGate p{margin:6px 0 14px;color:var(--mut)}
+#sbGate .row{display:flex;gap:8px;flex-wrap:wrap}#sbGate .row input{flex:1 1 220px}
+#sbBar{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;font-size:13.5px;padding:6px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#sbBar button{min-height:32px;padding:4px 12px}
+#sbAdmin{margin-top:14px}#sbAdmin table{width:100%;border-collapse:collapse}#sbAdmin td,#sbAdmin th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+`;document.head.appendChild(css);
+function gate(msg){
+ let g=document.getElementById('sbGate');
+ if(!g){g=document.createElement('div');g.id='sbGate';document.body.appendChild(g)}
+ g.innerHTML=`<div class="box"><h1>Borescope Damage Evaluation</h1><p>Sign in with your company e-mail. You will receive a sign-in link; open it on this device.</p>
+ <form id="sbForm" class="row"><input id="sbMail" type="email" required autocomplete="email" placeholder="name@company.com" aria-label="E-mail"><button class="btn pri" type="submit">Send sign-in link</button></form>
+ <p id="sbMsg" role="status">${esc(msg||'')}</p></div>`;
+ g.querySelector('#sbForm').onsubmit=async e=>{e.preventDefault();const m=g.querySelector('#sbMail').value.trim(),o=g.querySelector('#sbMsg');o.textContent='Sending…';
+  const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});
+  o.textContent=error?(/not allowed|Database error/i.test(error.message)?'This e-mail address is not allowed. Ask the engine and borescope coordinator for access.':'Could not send the link: '+error.message):'Check your inbox and open the link. You can close this tab.'};
+}
+const ready=(async()=>{
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){gate();await new Promise(()=>{})}
+ me=session.user;
+ const {data}=await sb.from('members').select('role').eq('user_id',me.id).maybeSingle();role=data?.role||null;
+ if(!role){gate('Your account has no access yet. Ask the coordinator.');await sb.auth.signOut();await new Promise(()=>{})}
+ const bar=document.createElement('div');bar.id='sbBar';bar.innerHTML=`<span>${esc(me.email)} · ${esc({view:'Viewer',interact:'Technician',admin:'Coordinator'}[role])}</span><button class="btn" id="sbOut">Sign out</button>`;
+ document.body.prepend(bar);bar.querySelector('#sbOut').onclick=async()=>{await sb.auth.signOut();location.reload()};
+ if(role==='admin')setTimeout(adminPanel,0);
+})();
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.reload()});
+
+/* ---------- photos ---------- */
+const URLS={},PEND=new Set();let tm=null;
+const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+window.__purl=id=>{if(URLS[id])return URLS[id];PEND.add(id);clearTimeout(tm);tm=setTimeout(fetchUrls,30);return BLANK};
+async function fetchUrls(){const ids=[...PEND];PEND.clear();if(!ids.length)return;
+ const {data}=await sb.storage.from('photos').createSignedUrls(ids,3600);(data||[]).forEach(r=>{if(r.signedUrl)URLS[r.path]=r.signedUrl});
+ document.querySelectorAll('img[data-sid]').forEach(im=>{const u=URLS[im.dataset.sid];if(u&&im.src!==u)im.src=u})}
+new MutationObserver(()=>{document.querySelectorAll('img[data-sid]').forEach(im=>{if(!URLS[im.dataset.sid])window.__purl(im.dataset.sid)})}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['data-sid']});
+
+/* ---------- db adapter ---------- */
+const uuid=()=>crypto.randomUUID().replace(/-/g,'').slice(0,20);
+function snap(rows){return{docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}}}
+async function fetchAll(t,ord,lim){let out=[],from=0;const step=1000;
+ for(;;){let q=sb.from(t).select('id,data');if(ord)q=q.order(ord.f==='at'?'created_at':'id',{ascending:ord.dir!=='desc'});q=q.range(from,from+step-1);
+  const {data,error}=await q;if(error)throw error;out=out.concat(data);if(data.length<step||(lim&&out.length>=lim))break;from+=step}
+ if(ord&&ord.f==='at')out.sort((a,b)=>String(b.data?.at||'').localeCompare(String(a.data?.at||''))*(ord.dir==='desc'?1:-1));
+ return lim?out.slice(0,lim):out}
+function coll(t,ord=null,lim=0){
+ const c={
+  orderBy:(f,dir)=>coll(t,{f,dir},lim),limit:n=>coll(t,ord,n),
+  doc:id=>docRef(t,id||uuid()),
+  add:async data=>{const id=uuid();const {error}=await sb.from(t).insert({id,data});if(error)throw err(error);return{id}},
+  onSnapshot:(cb,eb)=>{let alive=true,deb=null;
+   const load=async()=>{try{cb(snap(await fetchAll(t,ord,lim)))}catch(e){eb&&eb(e)}};
+   ready.then(()=>{load();const ch=sb.channel('rt-'+t+'-'+Math.random().toString(36).slice(2)).on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(deb);deb=setTimeout(()=>alive&&load(),250)}).subscribe()});
+   return()=>{alive=false}}
+ };return c}
+function docRef(t,id){return{id,
+ set:async data=>{const {error}=await sb.from(t).upsert({id,data});if(error)throw err(error)},
+ delete:async()=>{const {error}=await sb.from(t).delete().eq('id',id);if(error)throw err(error)}}}
+const err=e=>{const x=new Error(e.message);x.code=/row-level security|permission/i.test(e.message)?'invalid_argument':'error';return x};
+const db={collection:t=>coll(t),doc:p=>{const [t,id]=p.split('/');return docRef(t,id)}};
+
+const caps={
+ user:async()=>{await ready;return{id:async()=>me.id,canEdit:async()=>role==='admin',
+  profiles:async ids=>{const {data}=await sb.from('members').select('user_id,email').in('user_id',ids);const o={};(data||[]).forEach(r=>o[r.user_id]={name:r.email.split('@')[0].replace(/[._]/g,' ')});return o}}},
+ assets:async()=>{await ready;if(role==='view')throw new Error('no access');return{
+  upload:async(blob,o)=>{const id=uuid()+(o&&o.type==='image/png'?'.png':'.jpg');const {error}=await sb.storage.from('photos').upload(id,blob,{contentType:o&&o.type||'image/jpeg'});if(error){const x=new Error(error.message);x.code=/size|large/i.test(error.message)?'too_large':'error';throw x}return{id}},
+  delete:async id=>{await sb.storage.from('photos').remove([id])}}},
+ db:async()=>{await ready;return db},
+ desktop:async()=>{throw new Error('not available on the web')}
+};
+window.claude={use:async n=>{if(!caps[n])throw new Error('unknown');return caps[n]()}};
+
+/* ---------- coordinator panel: members, access, backup import ---------- */
+async function adminPanel(){
+ const host=document.getElementById('editor');if(!host)return;
+ const sec=document.createElement('details');sec.className='fold';sec.id='sbAdmin';
+ sec.innerHTML=`<summary>Users and access (coordinator)<span class="hint"></span></summary><div class="fb">
+ <p class="sub">Who can sign in: anyone with an e-mail on an allowed domain (they start as Technician), plus single addresses listed below. Change a person's role in the table.</p>
+ <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><input id="sbDom" placeholder="Allowed domain, e.g. company.com" aria-label="Allowed domain"><button class="btn" id="sbDomAdd">Add domain</button></div>
+ <p id="sbDoms" class="sub"></p>
+ <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><input id="sbEm" type="email" placeholder="Single e-mail address" aria-label="Single e-mail"><select id="sbEmR" aria-label="Role"><option value="interact">Technician</option><option value="view">Viewer</option><option value="admin">Coordinator</option></select><button class="btn" id="sbEmAdd">Allow address</button></div>
+ <p id="sbEms" class="sub"></p>
+ <div class="scroll"><table><thead><tr><th>Member</th><th>Role</th><th></th></tr></thead><tbody id="sbMem"></tbody></table></div>
+ <h4 style="margin:18px 0 6px">Import backup</h4><p class="sub">Paste the JSON copied with "Copy all data (JSON) for the web version" in the Claude version. Existing rows with the same id are replaced. Photos stay in the Claude version.</p>
+ <textarea id="sbImp" rows="4" aria-label="Backup JSON"></textarea><div style="margin-top:8px"><button class="btn pri" id="sbImpGo">Import backup</button> <span id="sbImpMsg" class="sub"></span></div>
+ </div>`;
+ host.prepend(sec);
+ const $=i=>sec.querySelector('#'+i);
+ const RL={view:'Viewer',interact:'Technician',admin:'Coordinator'};
+ const load=async()=>{
+  const [d,e,m]=await Promise.all([sb.from('allowed_domains').select('domain'),sb.from('allowed_emails').select('email,role'),sb.from('members').select('user_id,email,role').order('email')]);
+  $('sbDoms').innerHTML='Allowed domains: '+((d.data||[]).map(x=>`<b>${esc(x.domain)}</b> <button class="btn" data-dd="${esc(x.domain)}" style="min-height:28px;padding:2px 8px">Remove</button>`).join(' ')||'none yet');
+  $('sbEms').innerHTML='Single addresses: '+((e.data||[]).map(x=>`${esc(x.email)} (${esc(RL[x.role])}) <button class="btn" data-de="${esc(x.email)}" style="min-height:28px;padding:2px 8px">Remove</button>`).join(' · ')||'none');
+  $('sbMem').innerHTML=(m.data||[]).map(x=>`<tr><td>${esc(x.email)}</td><td><select data-u="${esc(x.user_id)}" aria-label="Role of ${esc(x.email)}">${Object.entries(RL).map(([k,v])=>`<option value="${k}"${k===x.role?' selected':''}>${v}</option>`).join('')}</select></td><td>${x.user_id===me.id?'':`<button class="btn" data-rm="${esc(x.user_id)}">Remove</button>`}</td></tr>`).join('')};
+ $('sbDomAdd').onclick=async()=>{const v=$('sbDom').value.trim().toLowerCase().replace(/^@/,'');if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v))return;await sb.from('allowed_domains').upsert({domain:v});$('sbDom').value='';load()};
+ $('sbEmAdd').onclick=async()=>{const v=$('sbEm').value.trim().toLowerCase();if(!v.includes('@'))return;await sb.from('allowed_emails').upsert({email:v,role:$('sbEmR').value});$('sbEm').value='';load()};
+ sec.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.dd){await sb.from('allowed_domains').delete().eq('domain',t.dataset.dd);load()}
+  if(t.dataset.de){await sb.from('allowed_emails').delete().eq('email',t.dataset.de);load()}
+  if(t.dataset.rm){await sb.from('members').delete().eq('user_id',t.dataset.rm);load()}});
+ sec.addEventListener('change',async e=>{const u=e.target.dataset.u;if(u){await sb.from('members').update({role:e.target.value}).eq('user_id',u);load()}});
+ $('sbImpGo').onclick=async()=>{const o=$('sbImpMsg');let j;try{j=JSON.parse($('sbImp').value)}catch(x){o.textContent='This is not valid JSON.';return}
+  const strip=d=>{const c={...d};if(Array.isArray(c.photos)&&c.photos.length){c.note=((c.note||'')+' [Photos are in the Claude version]').trim()}if('photos' in c)c.photos=[];return c};
+  const put=async(t,rows,f)=>{for(let i=0;i<rows.length;i+=200){const {error}=await sb.from(t).upsert(rows.slice(i,i+200).map(r=>({id:String(r.id),data:f?f(r.data):r.data})));if(error)throw error}};
+  try{o.textContent='Importing…';await put('limits',j.limits||[]);await put('glossary',j.glossary||[],strip);await put('findings',j.findings||[],strip);
+   o.textContent=`Imported ${(j.limits||[]).length} limits, ${(j.findings||[]).length} findings, ${(j.glossary||[]).length} glossary entries.`;$('sbImp').value=''}catch(x){o.textContent='Import failed: '+x.message}};
+ load();
+}
+})();
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PURL=id=>window.__purl?window.__purl(id):'/_blob/'+id;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PARTS={blade:'Blade',vane:'Vane / VSV',ngv:'Nozzle guide vane (NGV)',shroud:'Shroud',liner:'Combustor liner',nozzle:'Fuel nozzle / swirler',dome:'Dome'};
+const DMG={nick:['Nick','Small sharp-edged impact mark that removes material; usually on the LE or TE.'],dent:['Dent','Smooth-edged depression of the surface without loss of material.'],tear:['Tear','Irregular cut starting at an edge where the material has separated.'],crack:['Crack','Linear separation in the material; in most zones tolerance is very low or zero.'],missing:['Missing material','A piece broken away from a tip, corner or edge.'],burn:['Burn / burn-through','Melting, perforation or discoloration caused by overtemperature.'],erosion:['Erosion','Gradual loss of material from particles or hot gas flow.'],coating:['Coating loss (TBC)','Spallation of thermal barrier or protective coating; base metal may be exposed.'],curl:['Tip curl','Blade tip bent over by rubbing or impact.'],oxid:['Oxidation','Surface material oxidized and weakened at high temperature.'],deposit:['Deposits','Sand, ash or combustion residue built up on the surface; can block cooling holes.'],dist:['Distortion','Loss of the original geometry of a blade or nozzle vane.']};
+const ZONES={all:'All zones',le:'Leading edge (LE)',te:'Trailing edge (TE)',tip:'Tip',cc:'Pressure side (concave)',cv:'Suction side (convex)',plat:'Platform',root:'Root / fillet',hole:'Cooling holes'};
+const ZS={
+ 'cfm:hpt1:blade':{
+  src:'AMM TASK 72-00-00-200-807-F00 (HPT Blades Borescope Inspection, P/B 601, from Page 698.11) · Figure 627 (72-00-00-990-814-F00) — applies to all CFM56-7B HPT blade configurations (76 or 80 blades)',
+  bands:[['tip',0,.07],['areaA',.07,.37],['areaB',.37,.66],['areaC',.66,.93],['root',.93,1]],
+  combos:['tip','le_areaA','le_areaB','le_areaC','te_areaA','te_areaB','te_areaC','cc_areaA','cc_areaB','cc_areaC','cc_areaX','cv_areaA','cv_areaB','cv_areaC','root','plat'],
+  L:{tip:'Tip area',areaA:'Area A',areaB:'Area B',areaC:'Area C',areaX:'Area X',le:'Leading edge',te:'Trailing edge',cc:'Concave',cv:'Convex',root:'Root fillet',plat:'Platform'},
+  D:{tip:'Top of the airfoil above Area A (Fig. 627 Sht 1 View A). Includes the tip corner and tip shelf. Some blades have the TE tip corner cropped in manufacture: acceptable, do not confuse with shroud rub (shallower angle). Tip rub notches 0.030 / 0.020 / 0.010 in (0.76 / 0.51 / 0.25 mm) nominal depth. Radial distance not given in source.',
+   areaA:'All around the airfoil, below the tip area and above Area B. On the leading edge: the top 4 holes of cooling row 1.',
+   areaB:'All around the airfoil, between Area A and Area C, in line with TE air slots 7 thru 12. On the leading edge: the row 1 holes between Area A and Area C.',
+   areaC:'All around the airfoil, between Area B and the root fillet, in line with TE air slots 1 thru 6. On the leading edge: the bottom 3 holes of cooling row 1.',
+   areaX:'Band 0.20 in (5.1 mm) wide inside Area A on the concave surface (Fig. 627 Sht 1 View A).',
+   le:'Leading edge arc from cooling row 1 to row 6: rows 1 and 6-8 are gill cooling holes, rows 2-5 nose cooling holes (Fig. 627 Sht 2 View B).',
+   te:'Trailing edge area: 0.5 in (12.7 mm) forward from the trailing edge (Fig. 627 Sht 2 View B).',
+   cc:'Concave surface between the leading edge area and the trailing edge area.',cv:'Convex surface between the leading edge area and the trailing edge area.',
+   root:'Root fillet at the base of the airfoil, immediately above the platform (includes the root radius).',
+   plat:'Platform below the root fillet. No HPT blade platform limits were found in the source.'},
+  le:{holes:[4,4,3],lab:'Row 1 holes: top 4 = A, bottom 3 = C'},te:{lab:'TE air slots 7-12 = B, 1-6 = C'},x:true},
+ 'leap:hpt1:blade':{
+  src:'AMM TASK 72-00-00-290-806-G00, Figure 622 (72-00-00-990-845-G00) Sheets 4-5, Page 698.48; tip notches TASK 72-00-00-290-812-G00. CFM LEAP HPT Stage 1 Blade BSI Guide GEK-134744 Rev 5 (Oct 2026) p.21-23 (M92/M52 blades, pre SB 72-0454/0469) and p.60 (M96 blades, post SB 72-0454/0469). Check the blade configuration of the engine.',
+  bands:[['tip',0,.05],['areaA',.05,.6],['areaB',.6,.95],['root',.95,1]],
+  combos:['tip','le_areaA','le_areaB','te_areaA','te_areaB','cc_areaA','cc_areaB','cv_areaA','cv_areaB','root','plat','notch'],
+  L:{tip:'Blade tip',areaA:'Area A',areaB:'Area B',le:'Leading edge',te:'Trailing edge',cc:'Concave (pressure)',cv:'Convex (suction)',root:'Root fillet',plat:'Platform',notch:'Tip notches'},
+  D:{tip:'Guide: region at the top of the blade. Concave side: above the tip plenum slot and the bottom of row 11 hole 1. Convex side: the blade tip is about 1.470 in from the platform. AMM (POST SB 72-0454): squealer tip area from the bottom of the tip bleed holes to the top of the blade; blade-tip subtask: within 0.16 in (4.06 mm) of the end of the blade. If the squealer tip wall is present, the internal cavity is not exposed.',
+   areaA:'Upper 60% of the airfoil height, in line with TE slots 6-14 (guide p.22). AMM: between Area B and the squealer tip, all around the airfoil.',
+   areaB:'Lower 40% of the airfoil height, in line with TE slots 2-5 (guide p.22). AMM POST SB 72-0454: from the top of the platform to row 6 hole 3 at the LE and row 12 hole 17 at the TE (LE: to row 5 hole 4; concave: to row 11 hole 7; convex: to row 2 hole 4).',
+   le:'Between and including cooling hole rows 3-6 (guide and AMM).',
+   te:'The region within the TE slot (about 0.120 in reference width). Indications that start inside the TE are TE indications, not convex or concave indications. Row 12 hole 1 axial cracking is the most common location, then row 12 holes 7 and 8 (about 0.170 in and 0.120 in from row 9).',
+   cc:'Pressure (concave) airfoil surface outside the LE and TE regions.',cv:'Suction (convex) airfoil surface outside the LE and TE regions; cooling rows 1-2.',
+   root:'All areas below TE slot 1 (guide p.22). AMM: root radius where the airfoil meets the platform.',
+   plat:'Platform, concave side and convex side.',
+   notch:'On blade positions 1 and 31, convex surface: 0.010 in (0.254 mm) notch at 0.39 in (9.906 mm) and 0.020 in (0.508 mm) notch at 0.54 in (13.716 mm) from the blade tip / TE. Blade 1 only: chamfer 1.090 x 0.091 in.'},
+  tips:['Take at least 7 in-focus views: 1 LE overall; 2 platform concave; 3 convex upper 50% span; 4 convex lower 50% span (area of focus); 5-7 concave upper 30%, mid 40%, lower 30% span (areas of focus).','Proper zoom on the concave panel: 4-6 TE slots visible (M52 blades) or 5-6 row 11 holes visible (M96 blades). Avoid excessive magnification.','CFM best practice: Mentor with 6.1 mm side-view non-measurement tip (P/N XLG3T6150SG) with MDIs. Do not snake/wrap the rotor: position the probe for each view and rotate the core, 3-4 s per blade on the concave panel.','TE Area B slot 1 cracking is a leading indicator for the condition of the blade set.','Recommend referencing TE slot position to identify the area of the blade; row 7 holes can be referenced from the LE.'],
+  le:{lab:'LE = cooling rows 3-6'},te:{lab:'TE slots 6-14 = A, 2-5 = B',slots:14},x:false}
+};
+ZS['cfm:hpc*:blade']={
+  src:'737 NG AMM TASK 72-00-00-200-804-F00 (P/B 601 from Page 619; stages 2/4/6/8 also TASK 72-00-00-200-817-F00, Page 640) Figure 608/72-00-00-990-807-F00 Sheets 1-4 and Table A, SUBTASK 72-00-00-290-011-F00; CFM56 HPC BSI Guide GEK 119347 (May 2023) p.7. Repair: TASK 72-00-00-300-801-F00.',
+  hpc:true,surf:['le','te','center'],
+  bands:[['tip',0,.035],['dimA',.035,.13],['dimB',.13,.75],['l25',.75,.95],['root',.95,1]],
+  combos:['tip','le_dimA','le_dimB','le_l25','te_dimA','te_dimB','te_l25','center_dimA','center_dimB','center_l25','root','plat'],
+  L:{tip:'Tip',dimA:'DIM A',dimB:'DIM B',l25:'25% of L',root:'Root radius',le:'Leading edge',te:'Trailing edge',center:'Airfoil center panel',plat:'Platform'},
+  D:{tip:'Blade tip: 0.10 in (2.54 mm) radial band at the top of the airfoil (AMM Fig. 608 Sht 1). Missing tip corner is measured by extending the edges to make a corner. A radial tip crack is measured from the blade tip, after finding its distance from the LE/TE.',
+   dimA:'LE and TE band measured radially down from the bottom of the 0.10 in (2.54 mm) tip band: 0.20 in (5.08 mm) for stages 1-4, 0.10 in (2.54 mm) for stages 5-9 (AMM Fig. 608 Sht 1).',
+   dimB:'From the bottom of DIM A down to the top of the 25% of L region. Typical DIM B damage hits the edge: depth is the distance from the edge. Damage not on the edge: depth is measured in the axis of damage (into the metal).',
+   l25:'Lower 25% of the airfoil length L (DIM. L = full airfoil length), measured up from the platform / root radius. Stage values in the table.',
+   root:'Airfoil root radius at the junction of the airfoil and the platform; its size is DIM. R in Table A. Do not blend in the root radius.',
+   le:'Leading edge band, 0.10 in (2.54 mm) wide to the start of the center panel (AMM Fig. 608 Sht 1).',te:'Trailing edge band, 0.10 in (2.54 mm) wide to the start of the center panel (AMM Fig. 608 Sht 1).',
+   center:'Airfoil center panel between the leading and trailing edge bands.',
+   plat:'Blade platform. Guide: no measurement required for nicks, dents and scratches on blade platforms (evaluated at next shop visit), except stages 2 and 3 TE platform: wear or scratch limit 0.03 in (0.8 mm) depth. Stage 4-9 circumferential platform gaps allowed if blade locks are serviceable.'},
+  table:{head:['Stage','DIM. R (root radius)','25% of L'],rows:[[1,'0.14 (3.6)','0.8 (20.3)'],[2,'0.14 (3.6)','0.6 (15.2)'],[3,'0.12 (3.0)','0.5 (12.7)'],[4,'0.10 (2.5)','0.5 (12.7)'],[5,'0.10 (2.5)','0.4 (10.2)'],[6,'0.09 (2.3)','0.3 (7.6)'],[7,'0.09 (2.3)','0.3 (7.6)'],[8,'0.09 (2.3)','0.3 (7.6)'],[9,'0.09 (2.3)','0.3 (7.6)']],note:'Values in inch (mm), as printed in guide Table A.'},
+  tips:['Damage in more than one region: apply each region\'s allowance to the part of the damage in that region.','Pick depth reference points close to the damage so surface curvature does not change the reading.','Over-serviceable options: 10 cycle / 25 hour service extension and blend repair - see AMM.'],
+  le:{lab:'Hatched LE / TE bands run the full airfoil length'},te:{lab:''},x:false};
+ZS['cfm:hpt1:blade'].tips=['Blade zone definitions confirmed by CFM HPT BSI Guide GEK 119346 (Jan 2023) p.31 (AMM Fig. 627).','Avoid aggressive zoom: it exaggerates oxidation. Show an overview of the blade and neighbouring blades, then zoom in.','Repaired tips show a weld line that can be mistaken for a crack: serviceable, no restriction.','Get a good LE view of Area B/C and convex gill row 1: holes 2, 3 and 4 up from the platform are typical crack locations once LE oxidation starts.','Through-wall hole: check whether Cavity 2 is exposed (AMM condition).','If igniter tip fragmentation is found at igniter removal, expect HPT blade impact damage.'];
+ZS['leap:hpt1:ngv']={kind:'ngv',surf:['le','te','cc','cv'],
+  src:'CFM LEAP HPT Stage 1 Nozzle BSI Guide GEK-134765, p.11 "Stage 1 Nozzle Identification". AMM limits: TASK 72-00-00-290-805-G00 (LE, platforms) and 72-00-00-290-806-G00.',
+  combos:['le','cc','cv','te','plat_inner','plat_outer'],
+  L:{le:'Leading edge',cc:'Concave (pressure side)',cv:'Convex (suction side) panel',te:'Trailing edge',plat:'Platform',inner:'Inner',outer:'Outer',plat_inner:'Inner platform',plat_outer:'Outer platform'},
+  D:{le:'LE area is the area covered by the LE holes and cooling holes. LE boundary: cooling rows 8 through 15 (nose holes).',
+   cc:'Concave (pressure side) airfoil surface between the LE boundary and the TE area.',
+   cv:'Convex (suction side) airfoil panel between the LE boundary and the TE area. Primary LEAP S1N distress mode: low-cycle fatigue cracking and/or oxidation of the convex panel, progressing from crack initiation to TBC spall / bond coat, parent material oxidation and panel material loss.',
+   te:'TE area extends 0.500 in (12.7 mm) forward of the aftmost point at a given span, on both sides of the airfoil.',
+   plat:'Inner and outer platforms of the doublet. AMM platform limits apply to the nozzle adjacent to the borescope port.'},
+  tips:['LEAP-1B: 18 stage 1 NGV doublets.','LEAP-1B ports: airfoil LE through ports N and O; all other S1N inspections through port P (rigid and flex scope).','CFM cannot determine serviceability for the operator: the qualified borescope inspector decides, using the AMM.']};
+ZS['cfm:hpt1:ngv']={kind:'ngv',surf:['le','te','cc','cv'],
+  src:'CFM56-5B/-7B HPT BSI Guide GEK 119346 (Jan 2023) p.19-28 (nozzle configuration, LE, concave, convex, TE, platform). AMM: SAC/DAC TASK 72-00-00-220-801-F00, TI/7BE TASK 72-00-00-200-818-F00.',
+  combos:['le','cc','cv','te','plat_inner','plat_outer'],
+  L:{le:'Leading edge',cc:'Concave airfoil',cv:'Convex airfoil',te:'Trailing edge',plat:'Platform',inner:'Inner',outer:'Outer',plat_inner:'Inner platform',plat_outer:'Outer platform'},
+  D:{le:'Nose and gill cooling-hole rows around the leading edge (guide p.19 figure). AMM LE limits use rows 3 and 9 as the aft boundary for missing material ("does not extend aft of rows 3 or 9").',
+   cc:'Concave airfoil surface aft of the LE rows, cooling rows 10-14 in the guide figure. Each visible baffle impingement hole is about 0.01 in2 of missing material (estimating aid, guide p.21).',
+   cv:'Convex airfoil surface, row 16 region. AMM convex burn limit: bulging must not occur aft of cooling hole row 16. Lifted material beyond the panel thickness counts as missing material.',
+   te:'Concave and convex trailing edge. TE missing material is measured in the axial direction.',
+   plat:'Inner and outer platforms. Through-hole limit is referenced to the platform leading edge (within 1 in / 25.4 mm). Missing-material size is measured perpendicular from the platform edge to the widest point.'},
+  tips:['CFM56-7B: 42 HPT stage 1 nozzle guide vanes.','A crack running across regions: measure its length inside each region separately and apply that region\'s limit (guide p.28).','Use the visible baffle holes to estimate missing area: about 0.01 in2 each.']};
+function drawNgv(s,z,parts,on){
+ const hi='var(--hot)',C=k=>on(k)?hi:'var(--zb)',O=k=>on(k)?.8:.45;
+ const pIn=on('inner')||(on('plat')&&parts.length===1),pOut=on('outer')||(on('plat')&&parts.length===1);
+ let g=`<text x="10" y="16" font-size="11" fill="var(--mut)">Section view (radial, looking down)</text><g transform="translate(20,30)">
+ <path data-z="cv" d="M40,70 C70,10 210,0 330,40 L330,46 C230,22 110,34 52,78 Z" fill="${C('cv')}" fill-opacity="${O('cv')}" stroke="var(--ink)" style="cursor:pointer"/>
+ <path data-z="cc" d="M52,78 C110,52 230,44 330,46 L330,52 C230,64 110,92 46,96 Z" fill="${C('cc')}" fill-opacity="${O('cc')}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="le" cx="44" cy="84" r="15" fill="${C('le')}" fill-opacity="${on('le')?.85:.55}" stroke="var(--ink)" style="cursor:pointer"/>
+ <path data-z="te" d="M286,32 L330,40 L330,52 L286,56 Z" fill="${C('te')}" fill-opacity="${on('te')?.85:.5}" stroke="var(--ink)" stroke-dasharray="4 2" style="cursor:pointer"/>
+ <text x="180" y="2" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${on('cv')?700:400}">${esc(s.L.cv)}</text>
+ <text x="180" y="114" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${on('cc')?700:400}">${esc(s.L.cc)}</text>
+ <text x="0" y="122" font-size="12" fill="var(--ink)" font-weight="${on('le')?700:400}">LE</text><text x="300" y="80" font-size="12" fill="var(--ink)" font-weight="${on('te')?700:400}">TE</text>
+ ${s.teNote===''?'':'<text x="308" y="24" font-size="10" fill="var(--mut)">0.5 in</text>'}</g>`;
+ const fy=180;
+ g+=`<text x="10" y="${fy-8}" font-size="11" fill="var(--mut)">Front view (one vane between platforms)</text>
+${s.platSplit?['outer-le','outer-te'].map((k,i)=>{const a=on(k)||(on('outer')&&!0)||(on('plat')&&parts.length===1);return `<rect data-z="plat_${k}" x="${40+i*150}" y="${fy}" width="150" height="24" rx="4" fill="${a?hi:'var(--zb)'}" fill-opacity="${a?.8:.55}" stroke="var(--ink)" style="cursor:pointer"/>`}).join(''):`<rect data-z="plat_outer" x="40" y="${fy}" width="300" height="24" rx="4" fill="${pOut?hi:'var(--zb)'}" fill-opacity="${pOut?.8:.55}" stroke="var(--ink)" style="cursor:pointer"/>`}
+ <rect data-z="cv" x="110" y="${fy+24}" width="160" height="120" fill="${C('cv')}" fill-opacity="${on('cv')||on('cc')?.6:.3}" stroke="var(--ink)" style="cursor:pointer"/>
+ <rect data-z="le" x="110" y="${fy+24}" width="34" height="120" fill="${C('le')}" fill-opacity="${on('le')?.8:.45}" stroke="var(--ink)" style="cursor:pointer"/>
+ <rect data-z="te" x="240" y="${fy+24}" width="30" height="120" fill="${C('te')}" fill-opacity="${on('te')?.8:.45}" stroke="var(--ink)" stroke-dasharray="4 2" style="cursor:pointer"/>
+${s.platSplit?['inner-le','inner-te'].map((k,i)=>{const a=on(k)||(on('plat')&&parts.length===1);return `<rect data-z="plat_${k}" x="${40+i*150}" y="${fy+144}" width="150" height="24" rx="4" fill="${a?hi:'var(--zb)'}" fill-opacity="${a?.8:.55}" stroke="var(--ink)" style="cursor:pointer"/>`}).join('')+`<text x="115" y="${fy+16}" font-size="10" text-anchor="middle" fill="var(--ink)">LE side</text><text x="265" y="${fy+16}" font-size="10" text-anchor="middle" fill="var(--ink)">TE side</text><text x="115" y="${fy+160}" font-size="10" text-anchor="middle" fill="var(--ink)">LE side</text><text x="265" y="${fy+160}" font-size="10" text-anchor="middle" fill="var(--ink)">TE side</text>`:`<rect data-z="plat_inner" x="40" y="${fy+144}" width="300" height="24" rx="4" fill="${pIn?hi:'var(--zb)'}" fill-opacity="${pIn?.8:.55}" stroke="var(--ink)" style="cursor:pointer"/>`}
+ <text x="350" y="${fy+16}" font-size="12" fill="var(--ink)" font-weight="${pOut?700:400}">Outer platform</text><text x="350" y="${fy+160}" font-size="12" fill="var(--ink)" font-weight="${pIn?700:400}">Inner platform</text>
+ <text x="127" y="${fy+90}" font-size="11" text-anchor="middle" fill="var(--ink)" transform="rotate(-90 127 ${fy+90})">LE</text><text x="255" y="${fy+90}" font-size="11" text-anchor="middle" fill="var(--ink)" transform="rotate(-90 255 ${fy+90})">TE</text>`;
+ return {svg:`<svg viewBox="0 0 450 ${fy+180}" role="img" aria-label="Nozzle zone diagram">${g}</svg>`};
+}
+
+ZS['leap:hpt2:ngv']={kind:'ngv',platSplit:true,teNote:'',surf:['le','te','cc','cv'],
+  src:'CFM LEAP HPT Stage 2 Nozzle BSI Guide GEK-135662, p.11 "Stage 2 Nozzle Identification" and p.12-15. Limits: AMM HPT stage 2 nozzle borescope inspection.',
+  combos:['le','cc','cv','te','plat_outer-le','plat_outer-te','plat_inner-le','plat_inner-te'],
+  L:{le:'Leading edge',cc:'Concave side',cv:'Convex side',te:'Trailing edge',plat:'Platform','plat_outer-le':'Outer platform · LE side','plat_outer-te':'Outer platform · TE side','plat_inner-le':'Inner platform · LE side','plat_inner-te':'Inner platform · TE side','outer-le':'Outer platform, LE side','outer-te':'Outer platform, TE side','inner-le':'Inner platform, LE side','inner-te':'Inner platform, TE side'},
+  D:{le:'S2N airfoil leading edge, with the LE cooling holes. LE oxidation is a typical finding, faster when the stage 1 shroud EBC is spalled.',
+   cc:'S2N concave (pressure) side of the airfoil, with cooling holes.',cv:'S2N convex (suction) side of the airfoil, with cooling holes.',
+   te:'S2N airfoil trailing edge.',
+   plat:'Inner and outer platforms, each with an LE side and a TE side (guide p.11). Outer platform missing material is shown in the guide with the stage 1 shroud EBC fully spalled.',
+   'outer-le':'Outer platform at the LE, next to the stage 1 shroud TE: check for oxidation here when assessing the shroud.'},
+  tips:['LEAP-1B: 36 stage 2 NGV singlets.','LEAP-1B port Q for S2N airfoil LE and TE (rigid and flex scope).','S2N distress (missing TBC, oxidation) accelerates when the stage 1 shroud EBC spalls; the AMM then usually gives a reduced inspection interval. Check the stage 1 shroud at the same time.','Terms: missing TBC = coating loss exposing parent metal (TBC is the white/greyish layer). Burning/oxidation = parent material recession, usually a colour change. Missing material = through the parent metal thickness, exposing the cavity ("burn-through", "hole").']};
+ZS['leap:hpt1:shroud']={kind:'shroud',layers:true,
+  src:'CFM LEAP HPT Stage 1 Shroud BSI Guide GEK-134742, p.8 and p.10-25. Spline seal reference in guide: LEAP-1B-72-53-00-05A-71BA-C. Limits: AMM HPT stage 1 shroud borescope inspection.',
+  combos:['surf','le','te','split','seal'],
+  L:{surf:'Flow path surface (blade track)',le:'Leading edge',te:'Trailing edge',split:'Split line region',seal:'Spline seals'},
+  D:{surf:'Flow path face covered by the flow path coating: EBC top coat over bond coat over the CMC base material. A metal deposit from stage 1 blade rub is typical.',
+   le:'Shroud leading edge. A chip is CMC breaking away at the edge; measure only the length or area of missing CMC, not missing coating.',
+   te:'Shroud trailing edge, next to the stage 2 nozzle outer platform LE. Same chip rule as the LE.',
+   split:'Split line region: 0.08 in (2.0 mm) inward from the circumferential split line (edge of the shroud). Corner chip: measure the axial length along the split line; any part outside the split line region is measured from the TE or LE.',
+   seal:'Flow path spline seals along the split line. Needs a view perpendicular to the shroud surface; inspect LE and TE separately to see the whole seal. With the flow path seal intact, the internal seals are not visible.'},
+  tips:['LEAP-1B: 18 shroud segments, about 1.3 in (33 mm) axial by 3.7 in (94 mm) circumferential.','Missing EBC: any amount permitted if the bond coat is fully intact (guide). Missing bond coat is often mistaken for chipped base material: CMC is smoother, darker and shows striations.','Visible but intact CMC is not a chip. Missing base material = CMC missing through the full thickness; spline seal slot break-out is not missing material.','A hole is a cavity through the full CMC thickness and cannot be on an edge (that is chipping). Guide quotes the AMM: remove the engine in ten cycles or less.','Coating fractures (EBC, bond coat) are not cracks.']};
+ZS['cfm:hpt1:shroud']={kind:'shroud',layers:false,
+  src:'CFM56-5B/-7B HPT BSI Guide GEK 119346 (Jan 2023) p.6-15. AMM: TASK 72-00-00-200-815-F00 (HPT Shrouds Borescope Inspection, Page 698.29).',
+  combos:['surf','le','te','split_fwd','split_mid','split_aft'],
+  L:{surf:'Rub land (flow path face)',le:'Leading edge',te:'Trailing edge',split:'Split line',split_fwd:'Split line · forward corner',split_mid:'Split line · other areas',split_aft:'Split line · aft corner',fwd:'Forward corner',mid:'Other split-line areas',aft:'Aft corner'},
+  D:{surf:'Rub land / flow path face of the segment. Blade rub and wear on the rub land: any amount (guide summary of AMM). Burning, erosion or chipped TDC exposing the backstrip: any amount if the shroud does not drop into the flow path. Burn-through on the rub land (including holes through the backstrip) is not serviceable; CIS depends on area.',
+   le:'Shroud leading edge. Connected cracks must stay at least 0.25 in (6.35 mm) from the shroud edge; connected cracks closer to the edge are assessed with the missing material limit. TDC curling occurs on the edges of repaired shrouds with TDC coating.',
+   te:'Shroud trailing edge. Same edge rules as the leading edge.',
+   split:'Circumferential split line between adjacent segments, where the leaf seals sit. Split-line missing material is assessed by area and by location.',
+   fwd:'Forward corner of the split line: missing material here can expose the leaf seal.',aft:'Aft corner of the split line: has its own tolerance in the AMM.',mid:'Split line between the corners.'},
+  tips:['Keep missing TDC (coating) separate from split-line missing material: the area calculation is different (guide p.13).','Backstrip = shroud parent material; it shows on repaired shrouds when the TDC coating chips.','A shroud that has dropped into the flow path (whole shroud moved) is not serviceable.','Shrouds with and without cooling bumps are interchangeable only in complete sets.']};
+function drawShroud(s,on){
+ const hi='var(--hot)',X=60,Y=40,W=300,H=130,b=16;const F=(k,a,o)=>`fill="${a?hi:'var(--zb)'}" fill-opacity="${a?.8:o}"`;
+ const sp=on('split')||on('seal');const fw=on('fwd'),af=on('aft'),md=on('mid');
+ let g=`<text x="10" y="16" font-size="11" fill="var(--mut)">Flow path face of one segment (looking outboard)</text>
+ <rect data-z="surf" x="${X}" y="${Y}" width="${W}" height="${H}" ${F('surf',on('surf'),.35)} stroke="var(--ink)" stroke-width="1.5" style="cursor:pointer"/>
+ <path d="M${X+40},${Y+H} C${X+120},${Y+40} ${X+200},${Y+90} ${X+W-40},${Y}" stroke="var(--mut)" stroke-width="10" stroke-opacity=".25" fill="none" pointer-events="none"/>
+ <rect data-z="le" x="${X}" y="${Y}" width="${W}" height="${b}" ${F('le',on('le'),.55)} style="cursor:pointer"/>
+ <rect data-z="te" x="${X}" y="${Y+H-b}" width="${W}" height="${b}" ${F('te',on('te'),.55)} style="cursor:pointer"/>`;
+ const zs=s.combos.includes('split')?'split':'split_mid';
+ for(const x of [X,X+W-b]){
+  if(s.combos.includes('split_fwd')){g+=`<rect data-z="split_fwd" x="${x}" y="${Y}" width="${b}" height="${H*.25}" ${F('',fw||(sp&&!af&&!md),.7)} stroke="var(--ink)" style="cursor:pointer"/><rect data-z="split_mid" x="${x}" y="${Y+H*.25}" width="${b}" height="${H*.5}" ${F('',md||(sp&&!fw&&!af),.6)} stroke="var(--ink)" style="cursor:pointer"/><rect data-z="split_aft" x="${x}" y="${Y+H*.75}" width="${b}" height="${H*.25}" ${F('',af||(sp&&!fw&&!md),.7)} stroke="var(--ink)" style="cursor:pointer"/>`}
+  else g+=`<rect data-z="split" x="${x}" y="${Y}" width="${b}" height="${H}" ${F('',on('split'),.6)} stroke="var(--ink)" style="cursor:pointer"/>`;
+  if(s.combos.includes('seal'))g+=`<line data-z="seal" x1="${x===X?X:X+W}" y1="${Y}" x2="${x===X?X:X+W}" y2="${Y+H}" stroke="${on('seal')?hi:'var(--ink)'}" stroke-width="${on('seal')?6:3}" style="cursor:pointer"/>`;
+ }
+ g+=`<text x="${X+W/2}" y="${Y-6}" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${on('le')?700:400}">Leading edge (FWD)</text>
+ <text x="${X+W/2}" y="${Y+H+16}" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${on('te')?700:400}">Trailing edge</text>
+ <text x="${X-6}" y="${Y+H/2}" font-size="11" text-anchor="end" fill="var(--ink)" font-weight="${sp?700:400}">Split</text><text x="${X+W+6}" y="${Y+H/2}" font-size="11" fill="var(--ink)" font-weight="${sp?700:400}">Split</text>
+ <text x="${X+W/2}" y="${Y+H/2+4}" font-size="11" text-anchor="middle" fill="var(--ink)" font-weight="${on('surf')?700:400}">${esc(s.L.surf)}</text>`;
+ if(s.combos.includes('split_fwd'))g+=`<text x="${X+W+6}" y="${Y+14}" font-size="10" fill="var(--mut)">fwd corner</text><text x="${X+W+6}" y="${Y+H-4}" font-size="10" fill="var(--mut)">aft corner</text>`;
+ else if(s.layers)g+=`<text x="${X+b+4}" y="${Y+H-b-4}" font-size="10" fill="var(--mut)">0.08 in</text>`;
+ let h=Y+H+40;
+ if(s.layers){const ly=h;g+=`<text x="10" y="${ly}" font-size="11" fill="var(--mut)">Coating layers (section, not to scale)</text>
+  <rect x="${X}" y="${ly+8}" width="200" height="12" fill="#e8e3d6" stroke="var(--ink)"/><text x="${X+210}" y="${ly+18}" font-size="11" fill="var(--ink)">EBC (top coat)</text>
+  <rect x="${X}" y="${ly+20}" width="200" height="8" fill="#b9a77a" stroke="var(--ink)"/><text x="${X+210}" y="${ly+30}" font-size="11" fill="var(--ink)">Bond coat</text>
+  <rect x="${X}" y="${ly+28}" width="200" height="28" fill="#4b4f57" stroke="var(--ink)"/><text x="${X+210}" y="${ly+46}" font-size="11" fill="var(--ink)">CMC base material</text>`;h=ly+70}
+ return `<svg viewBox="0 0 450 ${h}" role="img" aria-label="Shroud zone diagram">${g}</svg>`;
+}
+
+ZS['cfm:cc:liner']={kind:'liner',
+  src:'CFM56 Combustor BSI Guide GEK 119179 (May 2018) p.9 (liner hardware), p.10-11 (configurations), p.24-33. AMM CFM56-7B: SAC TASK 72-00-00-200-805, DAC TASK 72-00-00-200-816.',
+  combos:['outer_dome','outer_p1','outer_p2','outer_p3','outer_p4','outer_p5','outer_cold','inner_dome','inner_p1','inner_p2','inner_p3','inner_p4'],
+  L:{outer:'Outer liner',inner:'Inner liner',dome:'Dome band / panel',p1:'Panel 1',p2:'Panel 2',p3:'Panel 3',p4:'Panel 4',p5:'Panel 5',cold:'Cold side',outer_dome:'Outer liner · dome band',inner_dome:'Inner liner · dome panel',outer_cold:'Outer liner · cold side'},
+  D:{outer:'Outer liner: dome band, then panels 1-5 going aft, with cooling ribs 1-6 (guide p.9). Pre-TI: multi-hole patch of two rows of fifteen holes behind the central primary dilution holes.',
+   inner:'Inner liner: dome panel, then panels 1-4 going aft, with cooling ribs 1-5 (guide p.9). Tech Insertion combustor: multi-hole patches on the 3rd panel of the inner liner.',
+   dome:'Forward end of the liner, next to the dome (outer: dome band; inner: dome panel).',
+   p1:'Liner panel aft of cooling rib 1.',p2:'Liner panel aft of cooling rib 2.',p3:'Liner panel aft of cooling rib 3.',p4:'Liner panel aft of cooling rib 4.',p5:'Outer liner panel aft of cooling rib 5 (outer liner only).',
+   cold:'Outer liner cold side (outside surface). Guide: inspect it only when a hot side crack is longer than 3 panels; look at whether ribs 4, 5, 6 and rib 1 are cracked through.'},
+  tips:['All surfaces: discoloration, carbon accumulation and TBC spallation are permitted (guide).','Crack or burn hole? Wider material separation is more likely a burn hole, a thin line is a crack. Use magnification that keeps the full width of at least one panel in the frame.','Circumferential crack length is counted in dilution lands; do not include the burn-through area in the crack length.','Missing material is counted in dilution-hole areas; do not count the original dilution hole. Material protruding into the flow path is treated as missing material.','Missing overhang is assessed separately from burn-through holes.','Count cracks correctly: a crack ending in a burn hole is a separate crack; cracks in separate panels are not one continuous crack.','After inspection, put each BSI plug back in its own port: an LPT nozzle plug in an igniter port is exposed to flow path temperature.']};
+ZS['cfm:cc:dome']={kind:'dome',
+  src:'CFM56 Combustor BSI Guide GEK 119179 (May 2018) p.7-8 (SAC / DAC hardware), p.15-23 (dome inspection). AMM CFM56-7B: SAC TASK 72-00-00-200-805, DAC TASK 72-00-00-200-816.',
+  combos:['deflector','sleeve','spectacle','venturi','primary','fngap'],
+  L:{deflector:'Deflector plate',sleeve:'Sleeve',spectacle:'Spectacle plate',venturi:'Secondary swirl nozzle venturi',primary:'Primary swirler / bore',fngap:'Fuel nozzle tip gap'},
+  D:{deflector:'Deflector plate in front of each cup. Missing material is judged by the number of exposed dome cooling holes per quadrant (quadrants 1-4). DAC: separate outer and inner deflectors.',
+   sleeve:'Sleeve of the cup between the deflector and the swirler.',
+   spectacle:'Spectacle plate holding the cups (DAC: outer and inner spectacle plates). Missing material at the intersection of connected cracks is a guide example.',
+   venturi:'Venturi of the secondary swirl nozzle. Missing material is measured as width.',
+   primary:'Primary swirler and its bore around the fuel nozzle tip.',
+   fngap:'Gap between the fuel nozzle tip and the primary swirler bore.'},
+  tips:['Take deflector photos perpendicular to the cup: an off-angle photo shows more exposed cooling holes than there are.','Deflector or sleeve distortion is permitted (guide).','Fuel nozzle gap: take the image at 90 degrees to the nozzle tip (aligned with the engine axis); off-angle photos make gaps look larger. A gap caused by wear: guide recommends removing and checking the fuel nozzle tip per the CMM.','Carbon accumulation: no limit on any surface, including the venturi area (guide).','SAC has one deflector and spectacle plate per cup; DAC has outer and inner deflectors and spectacle plates.']};
+ZS['cfm:cc:nozzle']=ZS['cfm:cc:dome'];
+function drawLiner(s,on){
+ const hi='var(--hot)';let g='';const X=70,W=330;
+ const row=(key,y,lab,n,domeLab)=>{const segs=[['dome',.14],...Array.from({length:n},(_,i)=>['p'+(i+1),(1-.14)/n])];let x=X;
+  g+=`<text x="${X-10}" y="${y+26}" font-size="12" text-anchor="end" fill="var(--ink)" font-weight="${on(key)?700:400}">${lab}</text>`;
+  segs.forEach(([k,f],i)=>{const w=W*f,a=on(key)&&(on(k)||parts1(key));g+=`<rect data-z="${key}_${k}" x="${x}" y="${y}" width="${w}" height="44" fill="${a?hi:'var(--zb)'}" fill-opacity="${a?.8:(i%2?.55:.35)}" stroke="var(--ink)" style="cursor:pointer"/><text x="${x+w/2}" y="${y+27}" font-size="11" text-anchor="middle" fill="var(--ink)" pointer-events="none">${k==='dome'?domeLab:'P'+k.slice(1)}</text>`;
+   if(i>0)g+=`<text x="${x}" y="${y+58}" font-size="9.5" text-anchor="middle" fill="var(--mut)">R${i}</text>`;x+=w});
+  g+=`<text x="${X+W}" y="${y+58}" font-size="9.5" text-anchor="middle" fill="var(--mut)">R${n+1}</text>`;};
+ const parts1=k=>sel.length===1&&sel[0]===k;const sel=selParts;
+ g+=`<text x="10" y="16" font-size="11" fill="var(--mut)">Liners unrolled, hot side (FWD at left) · R = cooling rib</text>`;
+ row('outer',34,'Outer',5,'Dome');
+ const co=on('cold');g+=`<rect data-z="outer_cold" x="${X}" y="104" width="${W}" height="16" rx="3" fill="${co?hi:'var(--zb)'}" fill-opacity="${co?.8:.3}" stroke="var(--ink)" stroke-dasharray="4 3" style="cursor:pointer"/><text x="${X+W/2}" y="116" font-size="10.5" text-anchor="middle" fill="var(--ink)" pointer-events="none">Outer liner cold side (outside)</text>`;
+ row('inner',148,'Inner',4,'Dome');
+ g+=`<path d="M${X},226 l-14,0 m0,0 l6,-5 m-6,5 l6,5" stroke="var(--ink)" fill="none"/><text x="${X+4}" y="230" font-size="11" fill="var(--ink)">FWD</text>`;
+ return `<svg viewBox="0 0 450 240" role="img" aria-label="Combustor liner zone diagram">${g}</svg>`;
+}
+let selParts=[];
+function drawDome(s,on){
+ const hi='var(--hot)',cx=170,cy=150;const C=k=>on(k)?hi:'var(--zb)';
+ let g=`<text x="10" y="16" font-size="11" fill="var(--mut)">One cup, looking aft from the fuel nozzle side (schematic)</text>
+ <rect data-z="spectacle" x="40" y="34" width="260" height="232" rx="10" fill="${C('spectacle')}" fill-opacity="${on('spectacle')?.7:.3}" stroke="var(--ink)" style="cursor:pointer"/>
+ <rect data-z="deflector" x="70" y="50" width="200" height="200" rx="18" fill="${C('deflector')}" fill-opacity="${on('deflector')?.75:.5}" stroke="var(--ink)" style="cursor:pointer"/>
+ <line x1="${cx}" y1="52" x2="${cx}" y2="248" stroke="var(--ink)" stroke-dasharray="3 3" pointer-events="none"/><line x1="72" y1="${cy}" x2="268" y2="${cy}" stroke="var(--ink)" stroke-dasharray="3 3" pointer-events="none"/>
+ <text x="${cx+40}" y="74" font-size="11" fill="var(--ink)" pointer-events="none">Q1</text><text x="${cx-56}" y="74" font-size="11" fill="var(--ink)" pointer-events="none">Q2</text><text x="${cx-56}" y="236" font-size="11" fill="var(--ink)" pointer-events="none">Q3</text><text x="${cx+40}" y="236" font-size="11" fill="var(--ink)" pointer-events="none">Q4</text>
+ <circle data-z="sleeve" cx="${cx}" cy="${cy}" r="66" fill="${C('sleeve')}" fill-opacity="${on('sleeve')?.8:.55}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="venturi" cx="${cx}" cy="${cy}" r="48" fill="${C('venturi')}" fill-opacity="${on('venturi')?.85:.45}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="primary" cx="${cx}" cy="${cy}" r="30" fill="${C('primary')}" fill-opacity="${on('primary')?.85:.6}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="fngap" cx="${cx}" cy="${cy}" r="16" fill="${on('fngap')?hi:'var(--bg)'}" stroke="var(--ink)" stroke-width="${on('fngap')?3:1.5}" style="cursor:pointer"/>
+ <circle cx="${cx}" cy="${cy}" r="11" fill="var(--ink)" fill-opacity=".7" pointer-events="none"/>`;
+ const lab=[['spectacle',44,'Spectacle plate'],['deflector',84,'Deflector plate (Q1-Q4)'],['sleeve',124,'Sleeve'],['venturi',164,'Secondary swirler venturi'],['primary',204,'Primary swirler / bore'],['fngap',244,'Fuel nozzle tip gap']];
+ lab.forEach(([k,y,t])=>{g+=`<text x="312" y="${y}" font-size="11.5" fill="var(--ink)" font-weight="${on(k)?700:400}">${t}</text>`});
+ return `<svg viewBox="0 0 460 280" role="img" aria-label="Combustor dome zone diagram">${g}</svg>`;
+}
+
+const LCC_SRC='AMM TASK 72-00-00-290-805-G00, P/B 601 (72-00-00 Page 665-678): Figure 615 (borescope ports), Figure 616 Sheets 1-10, Figures 619-621, Tables 602-603. MRB task cards 72-220 (inner liner), 72-225 (outer liner), 72-230 (dome), 72-235 (radial mixers), 73-030 (fuel nozzles), 1600 FC. CFM 737 MAX / LEAP-1B WTT combustor distress 2022, 2023 and mixer retainer hook update Sept 2024.';
+ZS['leap:cc:liner']={kind:'lliner',src:LCC_SRC,
+  combos:['outer_fwd','outer_panel','outer_aft','inner_fwd','inner_panel','inner_aft'],
+  L:{outer:'Outer liner',inner:'Inner liner',fwd:'Forward cooling nugget (row 1)',panel:'Multihole panel (rows 1-22)',aft:'Aft cooling nugget (row 22)',outer_fwd:'Outer liner · forward nugget',outer_panel:'Outer liner · multihole panel',outer_aft:'Outer liner · aft nugget',inner_fwd:'Inner liner · forward nugget',inner_panel:'Inner liner · multihole panel',inner_aft:'Inner liner · aft nugget'},
+  D:{outer:'Outer liner: one multihole panel with TBC, cooling holes 0.190 in (4.8 mm) apart within a row (Fig. 616 Sht 2).',
+   inner:'Inner liner: one multihole panel with TBC, cooling holes 0.200 in (5.08 mm) apart within a row (Fig. 616 Sht 2).',
+   fwd:'Forward cooling nugget = cooling hole row 1, the forward boundary of the multihole panel.',
+   panel:'Multihole panel between the forward cooling nugget (row 1) and the aft cooling nugget (row 22). The AMM does not split it into forward / mid / aft zones and there are no dilution holes on LEAP-1B liners. Figure 616 Sht 2 notes a maximum missing material diameter of 0.7 in.',
+   aft:'Aft cooling nugget = cooling hole row 22, the aft boundary of the multihole panel.'},
+  tips:['General surfaces: discoloration, carbon accumulation and missing / chipped / spalled TBC are permitted (AMM).','Use the cooling hole spacing (0.190 in outer, 0.200 in inner) as a ruler to estimate crack length.','Connected cracks in the same cooling hole row are not added (AMM). Areas fully enclosed by connected cracks are evaluated as an area.','Distortion is measured from the initial liner contour.']};
+ZS['leap:cc:dome']={kind:'ldome',src:LCC_SRC,
+  combos:['defl_areaA','defl_areaB','defl_eyelet','defl_edge','defl_braze','domeplate','mixer_te','cold'],
+  L:{defl:'Deflector',areaA:'Area A (middle)',areaB:'Area B (wings)',eyelet:'Eyelet',edge:'Outer edge',braze:'Deflector-retainer braze joint',domeplate:'Dome plate',mixer:'Radial mixer',te:'Trailing edge',cold:'Cold side (FWD): hooks, weld pins, anti-rotation arms',defl_areaA:'Deflector · Area A (middle)',defl_areaB:'Deflector · Area B (wings)',defl_eyelet:'Deflector · eyelet',defl_edge:'Deflector · outer edge',defl_braze:'Deflector-retainer braze joint / retainer eyelet',mixer_te:'Radial mixer · trailing edge'},
+  D:{defl:'Dome deflector plate, one per cup (18). Cups are numbered 1-18 clockwise aft looking forward from top centre; cup 18 is just counter-clockwise of 0 deg. Igniters are at cups 8 and 9 (150 and 170 deg).',
+   areaA:'Area A = middle of the deflector, around the eyelet (Fig. 616 Sht 3). Crack limits use the distance from the crack tip to the nearest deflector outer edge.',
+   areaB:'Area B = the wings: outer wing 0.801 in (20.35 mm) and inner wing 0.977 in (24.82 mm) reference (Fig. 616 Sht 3).',
+   eyelet:'Eyelet band 0.286 in (7.26 mm) wide, measured from the deflector outer edges: 0.973 in outer, 1.113 in inner, 0.314 in to the sides (Fig. 620).',
+   edge:'Deflector outer edge. Missing material is measured as depth from the edge; the serviceable reference is the first row of cooling holes still fully visible.',
+   braze:'Deflector-retainer braze joint and retainer eyelet area (Fig. 616 Sht 5, PRE / POST SB LEAP-1B 72-0145).',
+   domeplate:'Dome plate behind the deflector (seen when deflector material is missing or liberated): cooling hole rows 1-4 between the inboard bend radii and the dome plate eyelet (Fig. 619). Cold side checks: four corners behind a distressed deflector, OD and ID near the retainer hooks (Fig. 621).',
+   mixer:'Combustor radial mixer around the fuel nozzle (one per cup).',te:'Mixer trailing edge (Fig. 616 Sht 8, View G, Section B-B). Missing material is measured from the TE and limited circumferentially.',
+   cold:'Cold (forward) side, through a maximum of two removed fuel nozzle bolt holes with a 0.15 in (3.8 mm) rigid scope, or with the fuel nozzle removed: mixer retainer hooks, weld pins and anti-rotation arms of adjacent mixers (Fig. 614).'},
+  tips:['Limits change by cup position: cups 8-9 (igniters) and 7-10 are the most restrictive. Note the cup number with every finding.','Typical progression (CFM WTT): crack initiation at the eyelet, crack growth, deflector oxidation, mixer TE burn-back, missing material / burn-through. Root cause: fuel nozzle radial offset lets hot gas into the mixer cavity.','Borescope ports N (38 deg, 2 o\'clock) and O (322 deg, 10 o\'clock); igniter ports at 150 and 170 deg (Fig. 615).','Broken mixer retainer hooks are usually caused during fuel nozzle removal / installation (CFM 2024): take care when removing fuel nozzle bolts.','LEAP-1B: 18 fuel nozzles, 18 deflectors, 18 radial mixers (AMM Table 602).']};
+ZS['leap:cc:nozzle']={kind:'fntip',src:LCC_SRC,
+  combos:['hs_aft','hs_lip','hs_conic','splitter'],
+  L:{hs:'Heat shield',aft:'Aft surface',lip:'Coke lip',conic:'Conic surface',splitter:'Splitter (tip)',hs_aft:'Heat shield · aft surface (TBC)',hs_lip:'Heat shield · coke lip',hs_conic:'Heat shield · conic surface (no TBC)'},
+  D:{hs:'Fuel nozzle tip heat shield (Fig. 616 Sht 7, 8 and 10).',
+   aft:'Aft surface, TBC coated, with 4 rows of heat shield cooling holes; outer diameter 1.650 in (42.0 mm) at the heat shield and 1.750 in (44.5 mm) at the cooling hole surface. Oxidation is judged by how many cooling hole rows are fully exposed.',
+   lip:'Heat shield coke lip (sharp lip) at the inner edge of the aft surface. Oxidation is measured as circumferential length.',
+   conic:'Heat shield conic surface, no TBC.',
+   splitter:'Splitter / tip conical with the fuel nozzle primary orifice and 12 main orifices. Oxidation is measured on the conic surface trailing edge, 360 degrees.'},
+  tips:['Discoloration and carbon deposits are permitted on all heat shield surfaces (AMM).','Circumferential cracks on the heat shield are not permitted (AMM): look for them specifically.','Number the cooling hole rows from the outer diameter inward when judging exposure.']};
+function drawLLiner(s,on){
+ const hi='var(--hot)',X=70,W=330;let g=`<text x="10" y="16" font-size="11" fill="var(--mut)">Liners unrolled, hot side (FWD at left)</text>`;
+ const segs=[['fwd',.12,'Row 1'],['panel',.76,'Multihole panel (rows 1-22)'],['aft',.12,'Row 22']];
+ const row=(key,y,lab)=>{let x=X;g+=`<text x="${X-10}" y="${y+26}" font-size="12" text-anchor="end" fill="var(--ink)" font-weight="${on(key)?700:400}">${lab}</text>`;
+  segs.forEach(([k,f,t],i)=>{const w=W*f,a=on(key)&&(on(k)||(selParts.length===1));g+=`<rect data-z="${key}_${k}" x="${x}" y="${y}" width="${w}" height="44" fill="${a?hi:'var(--zb)'}" fill-opacity="${a?.8:(i===1?.3:.6)}" stroke="var(--ink)" style="cursor:pointer"/><text x="${x+w/2}" y="${y+27}" font-size="10.5" text-anchor="middle" fill="var(--ink)" pointer-events="none">${t}</text>`;
+   if(k==='panel')for(let r=0;r<6;r++)for(let c=0;c<22;c++)g+=`<circle cx="${x+8+c*(w-16)/21}" cy="${y+6+r*6.4}" r="1" fill="var(--ink)" fill-opacity=".35" pointer-events="none"/>`;x+=w})};
+ row('outer',34,'Outer');row('inner',110,'Inner');
+ g+=`<text x="${X}" y="176" font-size="10.5" fill="var(--mut)">Hole spacing in a row: outer 0.190 in · inner 0.200 in · no dilution holes</text>`;
+ return `<svg viewBox="0 0 450 190" role="img" aria-label="LEAP liner zone diagram">${g}</svg>`;
+}
+function drawLDome(s,on){
+ const hi='var(--hot)',C=k=>on(k)?hi:'var(--zb)';let g='';
+ const rx=95,ry=120,R=70;g+=`<text x="10" y="16" font-size="11" fill="var(--mut)">Cup map, aft looking forward</text><circle cx="${rx}" cy="${ry}" r="${R+16}" fill="none" stroke="var(--ink)" stroke-opacity=".3"/>`;
+ for(let n=1;n<=18;n++){const a=(n-.5)*20*Math.PI/180,x=rx+R*Math.sin(a),y=ry-R*Math.cos(a),ig=n===8||n===9,hot=n>=7&&n<=10;g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="${ig?hi:hot?'var(--warn)':'var(--zb)'}" fill-opacity="${ig?.85:hot?.6:.6}" stroke="var(--ink)"/><text x="${x.toFixed(1)}" y="${(y+3.5).toFixed(1)}" font-size="9" text-anchor="middle" fill="var(--ink)">${n}</text>`}
+ const mark=(deg,t)=>{const a=deg*Math.PI/180,x=rx+(R+26)*Math.sin(a),y=ry-(R+26)*Math.cos(a);return `<text x="${x.toFixed(1)}" y="${(y+3).toFixed(1)}" font-size="9" text-anchor="middle" fill="var(--mut)">${t}</text>`};
+ g+=mark(0,'0°')+mark(38,'N')+mark(322,'O')+mark(160,'IGN');
+ g+=`<text x="${rx}" y="${ry+4}" font-size="9.5" text-anchor="middle" fill="var(--mut)">8-9 igniter</text><text x="${rx}" y="${ry+16}" font-size="9.5" text-anchor="middle" fill="var(--mut)">7-10 restrictive</text>`;
+ const X=230,Y=40,W=150,H=220,ey=Y+H*.55,ex=X+W/2,er=46;
+ g+=`<text x="${X-20}" y="16" font-size="11" fill="var(--mut)">One deflector (schematic)</text>
+ <rect data-z="domeplate" x="${X-14}" y="${Y-10}" width="${W+28}" height="${H+20}" rx="6" fill="${C('domeplate')}" fill-opacity="${on('domeplate')?.7:.2}" stroke="var(--ink)" stroke-dasharray="4 3" style="cursor:pointer"/>
+ <rect data-z="defl_edge" x="${X}" y="${Y}" width="${W}" height="${H}" rx="10" fill="${C('edge')}" fill-opacity="${on('edge')?.85:.55}" stroke="var(--ink)" style="cursor:pointer"/>
+ <rect data-z="defl_areaB" x="${X+7}" y="${Y+7}" width="${W-14}" height="${H*.3}" fill="${C('areaB')}" fill-opacity="${on('areaB')?.8:.35}" style="cursor:pointer"/>
+ <rect data-z="defl_areaB" x="${X+7}" y="${Y+H*.8}" width="${W-14}" height="${H*.2-7}" fill="${C('areaB')}" fill-opacity="${on('areaB')?.8:.35}" style="cursor:pointer"/>
+ <rect data-z="defl_areaA" x="${X+7}" y="${Y+7+H*.3}" width="${W-14}" height="${H*.5-7}" fill="${C('areaA')}" fill-opacity="${on('areaA')?.8:.5}" style="cursor:pointer"/>
+ <circle data-z="defl_eyelet" cx="${ex}" cy="${ey}" r="${er+12}" fill="${C('eyelet')}" fill-opacity="${on('eyelet')?.85:.45}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="defl_braze" cx="${ex}" cy="${ey}" r="${er}" fill="${C('braze')}" fill-opacity="${on('braze')?.85:.6}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="mixer_te" cx="${ex}" cy="${ey}" r="${er-12}" fill="${C('te')}" fill-opacity="${on('te')?.85:.5}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle cx="${ex}" cy="${ey}" r="${er-26}" fill="var(--ink)" fill-opacity=".6" pointer-events="none"/>
+ <text x="${ex}" y="${Y+28}" font-size="10.5" text-anchor="middle" fill="var(--ink)" pointer-events="none">Outer wing (B)</text><text x="${X+10}" y="${Y+H*.33+14}" font-size="10.5" fill="var(--ink)" pointer-events="none">Area A</text><text x="${ex}" y="${Y+H-12}" font-size="10.5" text-anchor="middle" fill="var(--ink)" pointer-events="none">Inner wing (B)</text>
+ <rect data-z="cold" x="${X-14}" y="${Y+H+20}" width="${W+28}" height="22" rx="4" fill="${C('cold')}" fill-opacity="${on('cold')?.8:.35}" stroke="var(--ink)" style="cursor:pointer"/><text x="${ex}" y="${Y+H+35}" font-size="10" text-anchor="middle" fill="var(--ink)" pointer-events="none">Cold side: hooks · weld pins · arms</text>
+ <text x="${X+W+18}" y="${ey-er-4}" font-size="9.5" fill="var(--mut)">eyelet</text><text x="${X+W+18}" y="${ey+4}" font-size="9.5" fill="var(--mut)">braze</text><text x="${X+W+18}" y="${ey+er-6}" font-size="9.5" fill="var(--mut)">mixer TE</text><text x="${X+W+18}" y="${Y-2}" font-size="9.5" fill="var(--mut)">dome plate</text>`;
+ return `<svg viewBox="0 0 450 ${Y+H+52}" role="img" aria-label="LEAP combustor dome zone diagram">${g}</svg>`;
+}
+function drawFnTip(s,on){
+ const hi='var(--hot)',C=k=>on(k)?hi:'var(--zb)',cx=150,cy=150;let g=`<text x="10" y="16" font-size="11" fill="var(--mut)">Fuel nozzle tip, looking forward from the combustor (schematic)</text>
+ <circle data-z="hs_aft" cx="${cx}" cy="${cy}" r="110" fill="${C('aft')}" fill-opacity="${on('aft')?.8:.45}" stroke="var(--ink)" style="cursor:pointer"/>`;
+ [100,90,80,70].forEach((r,i)=>{for(let k=0;k<36;k++){const a=k*10*Math.PI/180+(i%2)*.087;g+=`<circle cx="${(cx+r*Math.cos(a)).toFixed(1)}" cy="${(cy+r*Math.sin(a)).toFixed(1)}" r="2" fill="var(--ink)" fill-opacity=".5" pointer-events="none"/>`}});
+ g+=`<circle data-z="hs_lip" cx="${cx}" cy="${cy}" r="62" fill="${C('lip')}" fill-opacity="${on('lip')?.85:.65}" stroke="var(--ink)" stroke-width="2" style="cursor:pointer"/>
+ <circle data-z="hs_conic" cx="${cx}" cy="${cy}" r="54" fill="${C('conic')}" fill-opacity="${on('conic')?.85:.3}" stroke="var(--ink)" style="cursor:pointer"/>
+ <circle data-z="splitter" cx="${cx}" cy="${cy}" r="28" fill="${C('splitter')}" fill-opacity="${on('splitter')?.85:.55}" stroke="var(--ink)" style="cursor:pointer"/>`;
+ for(let k=0;k<12;k++){const a=k*30*Math.PI/180;g+=`<circle cx="${(cx+40*Math.cos(a)).toFixed(1)}" cy="${(cy+40*Math.sin(a)).toFixed(1)}" r="2.6" fill="var(--bg)" stroke="var(--ink)" pointer-events="none"/>`}
+ g+=`<circle cx="${cx}" cy="${cy}" r="6" fill="var(--ink)" pointer-events="none"/>`;
+ [['hs_aft',60,'Aft surface (TBC, 4 cooling rows)'],['hs_lip',110,'Coke lip'],['hs_conic',160,'Conic surface (no TBC)'],['splitter',210,'Splitter, 12 main orifices']].forEach(([k,y,t])=>{g+=`<text x="275" y="${y}" font-size="11" fill="var(--ink)" font-weight="${on(k.split('_').pop())?700:400}">${t}</text>`});
+ g+=`<text x="275" y="250" font-size="10" fill="var(--mut)">OD 1.650 in heat shield</text><text x="275" y="264" font-size="10" fill="var(--mut)">1.750 in at cooling holes</text>`;
+ return `<svg viewBox="0 0 460 280" role="img" aria-label="Fuel nozzle tip zone diagram">${g}</svg>`;
+}
+
+ZS['leap:hpc*:blade']={hpc:true,SL:{tip:'Tip',areaC:'Area C',areaB:'Area B',areaA:'Area A (root)'},surf:['le','te'],corners:true,center:true,
+  src:'AMM TASK 72-00-00-290-804-G00 (HPC Section Borescope Detailed Inspection, from Page 639) · Figure 612/72-00-00-990-815-G00 Sheet 5 (View H/I, Page 662, stages 1-5 blisks) and Sheet 6 (View J/K, stages 6-10 blades); reference dimensions Sheets 3, 5, 6; blade counts Table 601.',
+  bands:[['tip',0,.03],['areaC',.03,.6],['areaB',.6,.93],['areaA',.93,1]],
+  combos:['tip','le_areaC','le_areaB','te_areaC','te_areaB','le_areaD','te_areaD','areaE','areaA','plat'],
+  L:{tip:'Blade tip',areaA:'Area A (root radius)',areaB:'Area B (lower LE / TE)',areaC:'Area C (upper LE / TE)',areaD:'Area D (tip corner)',areaE:'Area E (airfoil center panel)',le:'Leading edge',te:'Trailing edge',plat:'Platform / rim',le_areaD:'Leading edge · Area D tip corner',te_areaD:'Trailing edge · Area D tip corner'},
+  D:{tip:'Blade tip (erosion, curl, rub). Typical tip notches and chamfers (View D) are not damage.',
+   areaA:'Root radius: from the rim / flowpath (blisks, stages 1-5) or the platform (stages 6-10) up to DIM. R.',
+   areaB:'Lower leading / trailing edge: from the top of DIM. R up to 40% of DIM. TH (LE) or 40% of DIM. TL (TE). Chordwise width 0.100 in (stages 1-5) or 0.04 in (stages 6-10).',
+   areaC:'Upper leading / trailing edge: from 40% of DIM. TH / TL up to Area D. Same chordwise width as Area B.',
+   areaD:'Tip corner: 0.085 in x 0.085 in at the LE and TE tip corners.',
+   areaE:'Airfoil center panel bounded by Areas A-D.',
+   le:'Leading edge band (Areas B and C on the LE side).',te:'Trailing edge band (Areas B and C on the TE side).',
+   plat:'Blisk rim flowpath (stages 1-5) or blade platform (stages 6-10). Gaps between stage 6-10 blade platforms are normal: no limit to the gap size.'},
+  table:{head:['Stage','TH','40% TH','TL','40% TL','DIM R'],rows:[[1,'5.196','2.078','4.202','1.681','0.223'],[2,'3.393','1.357','2.777','1.111','0.142'],[3,'2.368','0.947','2.007','0.803','0.125'],[4,'1.751','0.700','1.570','0.628','0.110'],[5,'1.282','0.513','1.177','0.471','0.070'],[6,'1.045','0.418','1.006','0.402','0.085'],[7,'0.904','0.362','0.854','0.342','0.080'],[8,'0.738','0.295','0.690','0.276','0.080'],[9,'0.657','0.263','0.619','0.248','0.080'],[10,'0.570','0.228','0.577','0.231','0.080']],note:'Inch, from AMM Fig. 612. TH / TL = airfoil height at LE / TE.'},
+  tips:['Stages 1-5 are blisks (stage 1: 25 airfoils PRE SB 72-0182, 21 POST SB 72-0182); stages 6-10 are bladed (66 / 61 / 67 / 64 / 68).','Stage 10 (port M, PRE SB 72-0161 only) is optional; if inspected, the stage 6-10 limits apply.','Tears are not serviceable: see HPC borescope blending repair TASK 72-30-00-350-801-G00.','Tip notches and chamfers on the blade tips are not damage (Fig. 612 View D).'],
+  le:{lab:'Areas B / C: 0.100 in (st 1-5), 0.04 in (st 6-10) wide'},te:{lab:''},x:false};
+ZS['leap:lpc*:blade']={kind:'list',
+  src:'AMM TASK 72-00-00-290-803-G00 / SUBTASK 72-00-00-211-001-G00 · Figure 608/72-00-00-990-849-G00 Sheet 6 (zoning for pressure and suction side), Pages 638-639.',
+  combos:['A1','A2','A3','B1','B2','B3','B4','C','D'],
+  L:{A1:'Area A1 (airfoil, upper band)',A2:'Area A2 (leading edge)',A3:'Area A3 (trailing edge)',B1:'Area B1 (leading edge)',B2:'Area B2 (leading edge)',B3:'Area B3 (trailing edge)',B4:'Area B4 (trailing edge)',C:'Area C (airfoil)',D:'Area D (airfoil)'},
+  D:{A1:'Full-blade zone in the upper 0.39 in span band (with Area C).',A2:'Leading edge zone, 0.16 in chordwise width along the LE.',A3:'Trailing edge zone, 0.16 in chordwise width along the TE.',B1:'Leading edge zone, 0.16 in chordwise width. Span boundary 1.1511 in (0.59 on RM2 and RM3).',B2:'Leading edge zone, 0.16 in chordwise width.',B3:'Trailing edge zone, 0.16 in chordwise width.',B4:'Trailing edge zone, 0.16 in chordwise width.',C:'Full-blade zone in the upper 0.39 in span band (with Area A1).',D:'Full-blade zone; exact boundary text not found in the source.'},
+  tips:['No drawing: the exact area boundaries of Figure 608 Sheet 6 were only partly available. Use the AMM figure to place the damage.','The blade tip corner has no specific area.','AMM booster stages 2-4 = Booster 1-3 on this page.','FOD or missing pieces: also inspect the downstream booster blades, the booster vanes and HPC stage 1 blades and stage 2 vanes.']};
+ZS['leap:lpc*:vane']={kind:'list',
+  src:'AMM TASK 72-00-00-290-803-G00 / SUBTASK 72-00-00-211-001-G00 (1)(f) · Figure 608.',
+  combos:['le_areaA','areaA','te_areaA','le_areaB','te_areaB','areaE'],
+  L:{areaA:'Area A',areaB:'Area B',areaE:'Area E',le:'Leading edge',te:'Trailing edge',le_areaA:'Area A · leading edge',te_areaA:'Area A · trailing edge',le_areaB:'Area B · leading edge',te_areaB:'Area B · trailing edge'},
+  D:{areaA:'Vane Area A (leading edge, trailing edge and general airfoil). Exact dimensions not found in the source.',areaB:'Vane Area B (leading and trailing edges). Exact dimensions not found in the source.',areaE:'Vane Area E. Exact dimensions not found in the source.',le:'Vane leading edge.',te:'Vane trailing edge.'},
+  tips:['Inspect the booster vanes stages 2-4 when FOD or missing pieces are found on the booster blades.','Missing pieces, broken vanes, cracks and tears are not permitted in any area.']};
+ZS['cfm:lpc*:blade']={kind:'list',
+  src:'737 NG AMM TASK 72-00-00-200-803-F00 Stages 2-4 Booster Blades and Vanes Borescope Inspection (P/B 601 from Page 609) · Figure 604/72-00-00-990-803-F00 Sheet 2 View B · SUBTASK 72-00-00-210-007-F00 (stage 2) and -210-010-F00 (stage 3 TE, stage 4 LE: same limits as stage 2). Booster 1-3 on this page = AMM booster stages 2-4.',
+  combos:['corner','areaG','le_mid','te_mid','surf','le_areaE','te_areaE','areaE'],
+  L:{le_mid:'Leading edge (outside Area E)',te_mid:'Trailing edge (outside Area E)',mid:'Outside Area E',corner:'Blade tip corner (LE / TE)',areaG:'Area G (tip band)',areaE:'Area E (root band)',le:'Leading edge',te:'Trailing edge',surf:'Airfoil surface (not LE/TE)',le_areaE:'Leading edge in Area E',te_areaE:'Trailing edge in Area E'},
+  D:{areaG:'Radial band at the blade tip, 0.787 in (20 mm) down from the tip (Fig. 604 Sht 2 View B).',areaE:'Radial band at the airfoil root, 0.40 in (10 mm) up from the platform (Fig. 604 Sht 2 View B).',corner:'LE and TE tip corners: wear, local distortion and missing pieces (examples in Fig. 604 View B).',le:'Leading edge outside Area E.',te:'Trailing edge outside Area E.',surf:'Airfoil surfaces outside Area E and away from the LE/TE.'},
+  tips:['Stage 2 blades (74): LE through the booster inlet. Stage 3 blades (78): TE through port S0. Stage 4 blades (74): LE through port S0 (3:30 o\'clock ALF, through the inner wall of the fan bypass duct between 2 OGVs).','FOD or missing pieces: examine all downstream booster blades and vanes and the compressor (SUBTASK 72-00-00-210-006-F00).','Damage beyond the limits (FIM): replace the engine.']};
+ZS['cfm:lpt*:blade']={kind:'list',
+  src:'737 NG AMM TASK 72-00-00-200-808-F00 Stages 1-3 LPT Blades (Page 698.35, Fig. 633, 634, 636, SUBTASK 72-00-00-210-065-F00) and TASK 72-00-00-200-809-F00 Stage 4 LPT Blades (Page 698.56, Fig. 637-640, SUBTASK 72-00-00-210-072-F00).',
+  combos:['le_mid','te_mid','le_areaE','te_areaE','cc','cv','areaE','plat','tshroud','interlock','teeth'],
+  L:{le_mid:'Leading edge (outside Area E)',te_mid:'Trailing edge (outside Area E)',le:'Leading edge',te:'Trailing edge',mid:'Outside Area E',le_areaE:'Leading edge in Area E',te_areaE:'Trailing edge in Area E',cc:'Concave surface',cv:'Convex surface',areaE:'Area E',plat:'Root platform',tshroud:'Tip shroud',interlock:'Tip shroud interlock',teeth:'Seal teeth'},
+  D:{areaE:'Radial bands at the ends of the airfoil. Stage 1: 0.39 in (9.9 mm) below the tip shroud / seal teeth and 0.39 in (9.9 mm) above the root platform. Stage 2: 0.47 in (11.9 mm) above the root platform. Stage 3: 0.2 in (5 mm) below the tip shroud and 0.47 in (11.9 mm) above the root platform. Stage 4: 0.47 in (11.9 mm) above the root platform (Fig. 634 Sht 2-3, Fig. 637 Sht 1).',le:'Leading edge outside Area E.',te:'Trailing edge outside Area E.',cc:'Concave airfoil surface.',cv:'Convex airfoil surface.',plat:'Blade root platform.',tshroud:'Blade tip shroud (Fig. 634 Sht 4-5, Fig. 638).',interlock:'Tip shroud interlock: wear, offset, gaps, shingling, unlatching (Fig. 634 Sht 4-5, Fig. 638, Fig. 640).',teeth:'Tip shroud seal teeth. No separate seal teeth limits found in the source - refer to AMM.'},
+  tips:['Blade counts: non-7BE stage 1/2/3/4 = 162/150/150/134; 7BE = 154/134/136/138.','Ports: stage 1 LE S16-S17, TE S18; stage 2 LE S18, TE S19; stage 3 LE S19, TE S20; stage 4 LE S20.','Stage 4 CIS limits need the engine vibration within the advisory limit (TASK 71-00-00-800-806-F00).']};
+ZS['cfm:lpt*:ngv']={kind:'list',
+  src:'737 NG AMM TASK 72-00-00-200-812-F00 Stage 2-4 LPT Nozzle Guide Vanes Inspection (P/B 601 from Page 698.84) · Figure 644/72-00-00-990-821-F00 · SUBTASK 72-00-00-210-089-F00.',
+  combos:['le','te','surf','plat'],
+  L:{le:'Leading edge',te:'Trailing edge',surf:'Airfoil surface',plat:'Platform'},
+  D:{le:'Vane leading edge. Crack lengths are judged against the chord: 0.5 in (12.7 mm) = 1/3 chord, 1.0 in (25.4 mm) = 2/3 chord.',te:'Vane trailing edge (same chord rule as the leading edge).',surf:'Airfoil surfaces. No separate dimensional areas are defined for stages 2-4 in the source.',plat:'Inner / outer platform. No platform limits found in the source - refer to AMM.'},
+  tips:['Vanes: non-7BE 108 / 140 / 132 (stages 2 / 3 / 4); 7BE 108 each. Stage 2 and 4 segments have 6 airfoils, stage 3 segments have 7.','Ports: S16 / S17 for stage 2, S18 / S19 / S20 from front to rear for stages 2-4 (approx. 5:00 o\'clock ALF). With a rigid borescope the inspection is limited to what you can see (Fig. 644 shows fully / not fully seen areas).']};
+ZS['cfm:lpt1:ngv']={kind:'list',
+  src:'737 NG AMM TASK 72-00-00-200-811-F00 Stage 1 LPT Nozzle (Page 698.73) · Figure 641 (areas), Figure 642 (CIS matrix), Figure 643 · SUBTASK 72-00-00-210-082-F00. Stages 2-4 LPT nozzles: TASK 72-00-00-200-812-F00.',
+  combos:['areaA','areaB','areaC','plat'],
+  L:{areaA:'Area A (LE band)',areaB:'Area B (TE band)',areaC:'Area C (concave / convex)',plat:'Inner / outer platform'},
+  D:{areaA:'Leading edge band, 0.28 in (7 mm) aft from the leading edge (Fig. 641).',areaB:'Trailing edge band, 0.39 in (10 mm) forward from the trailing edge (Fig. 641).',areaC:'Concave and convex surfaces between Area A and Area B.',plat:'Outer and inner platforms with seal strip slots, front flange and rear flange.'},
+  tips:['Rigid borescope through S16 and S17; flexible 360 deg borescope through S16 or S17.','Full cracks, radial cracks and holes: CIS cycles from the Figure 642 matrix (25 to 1600 cycles, or REMOVE). After a CIS period, a new 360 deg flexible inspection of the complete set is required.']};
+ZS['cfm:lpc*:vane']={kind:'list',
+  src:'737 NG AMM TASK 72-00-00-200-803-F00 · Figure 604/72-00-00-990-803-F00 Sheet 1 View A · SUBTASK 72-00-00-210-009-F00 (stages 2-4 vanes). Stage 1 booster vanes: visual, TASK 72-21-03-200-801-F00.',
+  combos:['areaA','areaB','areaC'],
+  L:{areaA:'Area A (LE band)',areaB:'Area B (TE band)',areaC:'Area C (center airfoil)'},
+  D:{areaA:'Leading edge band, 0.40 in (10 mm) aft from the leading edge.',areaB:'Trailing edge band, 0.40 in (10 mm) forward from the trailing edge.',areaC:'Center airfoil between Area A and Area B. Area C nick/dent limits were not found in the source - refer to AMM.'},
+  tips:['Stage 2 vanes through the booster inlet; stage 3 and 4 vanes through port S0.']};
+
+ZS['leap:hpt2:shroud']={kind:'shroud',layers:false,
+  src:'AMM TASK 72-00-00-290-806-G00 / SUBTASK 72-00-00-220-031-G00 (Page 698.41) and TASK 72-00-00-290-810-G00 (Pages 698.82-698.87, port Q, flexible scope) · Figure 622 Sheet 16, Figure 626 Sheet 2.',
+  combos:['surf','le','te','split','seal'],
+  L:{surf:'Flowpath surface',le:'Leading edge',te:'Trailing edge',split:'Split line area (both sides)',seal:'Seal slots / spline seals'},
+  D:{surf:'Shroud flowpath surface of the segment (coated).',le:'Shroud segment leading edge.',te:'Shroud segment trailing edge.',split:'Split line area on both sides of the segment. Missing material is measured from the end face.',seal:'Seal slots on both sides; spline seals between segments.'},
+  tips:['LEAP-1B: 36 stage 2 shroud segments, inspected with a flexible scope through port Q (inserted through the stage 2 nozzle outer platform).','The rigid-scope check (SUBTASK -220-031-G00) only covers what can be seen.']};
+ZS['leap:hpt2:blade']={kind:'list',
+  src:'AMM TASK 72-00-00-290-806-G00 / SUBTASK 72-00-00-220-024-G00 (LE), -220-025-G00 (TE), -220-026-G00 (concave/convex), -220-027-G00 (pitting), -220-028-G00 (tip), -211-024-G00 (TBC) · Figure 622 Sheets 17-18.',
+  combos:['le_areaA','le_areaB','te','cc','cv','areaD','tip','plat'],
+  L:{areaA:'Area A',areaB:'Area B (incl. root radius)',areaD:'Area D',le:'Leading edge',te:'Trailing edge',cc:'Concave surface',cv:'Convex surface',tip:'Blade tip (tip cap, tip cavity shelf, cavity wall)',plat:'Platform',le_areaA:'Leading edge · Area A',le_areaB:'Leading edge · Area B (incl. root radius)'},
+  D:{areaA:'Leading edge Area A. The first internal rib is 0.164 in (4.166 mm) from the leading edge.',areaB:'Leading edge Area B, including the root radius.',areaD:'Area D of the concave and convex surfaces (positive braze material limits).',te:'Blade trailing edge.',cc:'Concave surface.',cv:'Convex surface.',tip:'Tip area: tip cap, tip cavity shelf and cavity wall.',plat:'Blade platforms (nicks and dents must be at least 0.35 in from the platform).'},
+  tips:['LEAP-1B: 68 stage 2 HPT blades.','Exact Area A-D boundaries (Fig. 622 Sheets 17-18) were not available: use the AMM figure.','Metal splatter on the convex side in Area C: inspect all stage 2 nozzle segments for heat distress and burns on the inner platforms (TASK 72-00-00-290-809-G00).']};
+
+const LPT_SRC='AMM TASK 72-00-00-290-811-G00 (LPT Section Borescope Inspection, P/B 601, Pages 698.96-698.115) · Figure 628/72-00-00-990-858-G00 Sheets 1-33 (Pages 698.116-698.148). Ports R, S, T, U, V.';
+ZS['leap:lpt*:blade']={kind:'list',src:LPT_SRC,
+  combos:['le','te','cc','cv','areaE','plat','tshroud','teeth'],
+  L:{le:'Airfoil leading edge',te:'Airfoil trailing edge',cc:'Concave airfoil surface',cv:'Convex airfoil surface',areaE:'Area E (lower airfoil band)',plat:'Blade root platform flowpath (Area W)',tshroud:'Tip shroud platform flowpath / interlock',teeth:'Seal teeth (tip shroud)'},
+  D:{le:'Leading edge band 0.07 in (2 mm) chordwise (Fig. 628 Sht 2-3).',te:'Trailing edge band 0.07 in (2 mm) chordwise.',cc:'Concave airfoil surface (areas are at the same location on concave and convex surfaces).',cv:'Convex airfoil surface.',areaE:'Lower airfoil band 0.51 in (13 mm) above the blade root platform.',plat:'Blade root platform flowpath; Area W on stages 2-4 (stage 4: 0.31 in (8 mm) at the LE and TE platform edges, Fig. 628 Sht 5, 6, 8). Rub marks are judged in Area W.',tshroud:'Tip shroud platform flowpath with the interlock and hard-faced areas (Fig. 628 Sht 9, 10, 29): interlock gap, gap between two tip shrouds, axial preload, out-of-flush.',teeth:'Seal teeth on top of the stage 1-4 blade tip shrouds (Fig. 628 Sht 14).'},
+  tips:['LPT blade LE/TE repair: boro-blending stages 2-4 LE/TE and stage 5 LE, blending stage 5 TE (TASK 72-00-00-350-801-G00); max 10% of the blades per stage.','Damage over the maximum serviceable limits: repair the engine or replace it (TASK 71-00-02-000-801-G00 / -400-801-G00).','Stage 1 interlock gap (POST SB 72-0293): gaps between two forward tip shrouds less than 0.1000 in (2.54 mm), max three interlock gaps, at least nine blades (+/- one) apart, no missing hard face. PRE SB 72-0293: also do a 360 deg inspection of the stage 1 blade retainer ring.','Stage 1 retainer ring / blade hook (PRE SB 72-0122): see the AMM for crack, anti-rotation pin and missing hook limits.','Stage 5 blade limits were not found in the source: use the AMM.']};
+ZS['leap:lpt*:ngv']={kind:'list',src:LPT_SRC,
+  combos:['le','te','cc','cv','areaF','plat'],
+  L:{le:'Leading edge (Area D)',te:'Trailing edge',cc:'Concave airfoil',cv:'Convex airfoil (Area E)',areaF:'Area F (stage 4, airfoil 1 TE)',plat:'Flow path (Area W)'},
+  D:{le:'Airfoil leading edge, 0.11 in (3 mm) band (Area D on stages 1-2), Fig. 628 Sht 16.',te:'Airfoil trailing edge, 0.11 in (3 mm) band.',cc:'Concave airfoil surface.',cv:'Convex airfoil surface (Area E).',areaF:'Stage 4 nozzle only: 0.47 in (12 mm) on the trailing edge of airfoil 1 (Fig. 628 Sht 17); local deformation measured as DIM. P (depth) and DIM. L (length).',plat:'Nozzle flow path; Area W on the stage 2 nozzle (Fig. 628 Sht 28).'},
+  tips:['Burns are not permitted on stage 3, 4 and 5 nozzles; oxides are not permitted on stage 1 nozzles.']};
+ZS['leap:lpt*:shroud']={kind:'list',src:LPT_SRC+' Shrouds: SUBTASK 72-00-00-220-043-G00 (stage 1), -220-044-G00 (stage 2), -210-020-G00 (stage 3); same limits stages 4-5 (-210-021, -210-022).',
+  combos:['rub','other'],
+  L:{rub:'Teeth rubmarks area (honeycomb)',other:'Outside the teeth rubmarks area'},
+  D:{rub:'Honeycomb area rubbed by the blade seal teeth (Fig. 628 Sht 27); width counted in cells.',other:'Honeycomb outside the teeth rubmarks area.'},
+  tips:['Wear cells: no limit. Honeycomb distortion: permitted if it does not extend into the air stream.','LPT stage 2-5 shims: visible or not visible, both permitted.']};
+
+const zsOf=(e,stg,part)=>{stg=String(stg).split('|')[0];return ZS[e+':'+stg+':'+part]||ZS[e+':'+String(stg).replace(/\d+$/,'*')+':'+part]||null};
+function zl(e,stg,part,z){if(!z)return '';if(String(z).includes('|'))return String(z).split('|').map(x=>zl(e,stg,part,x)).join(' / ');const s=zsOf(e,stg,part);if(s){if(z==='all')return 'All zones';if(s.L[z])return s.L[z];return z.split('_').map(p=>s.L[p]||ZONES[p]||p).join(' · ')}return ZONES[z]||z}
+const zoneMatch=(lz,z)=>String(lz).includes('|')?String(lz).split('|').some(x=>zoneMatch(x,z)):lz==='all'||z==='all'||lz===z||z.split('_').includes(lz)||lz.split('_').includes(z);
+function zoneOptsHtml(e,stg,part){const s=zsOf(e,stg,part);if(!s)return opts(ZONES);return ['all',...s.combos].map(k=>`<option value="${k}">${esc(zl(e,stg,part,k))}</option>`).join('')}
+function zoneValid(r){if(String(r.zone).includes('|'))return String(r.zone).split('|').every(z=>zoneValid({...r,zone:z}));const s=zsOf(r.eng,r.stg,r.part);return r.zone==='all'||(s?s.combos.includes(r.zone)||!!s.L[r.zone]:!!ZONES[r.zone])}
+function refreshZones(){const s=stgOf(S.eng,S.stg);const cur=$('f-zone').value;$('f-zone').innerHTML=S.stg?zoneOptsHtml(S.eng,S.stg,$('f-part').value):opts(ZONES);if([...$('f-zone').options].some(o=>o.value===cur))$('f-zone').value=cur;drawZoneRef()}
+function refreshLZones(){const cur=$('l-zone').value;$('l-zone').innerHTML=zoneOptsHtml($('l-eng').value,$('l-stg').value,$('l-part').value);if([...$('l-zone').options].some(o=>o.value===cur))$('l-zone').value=cur}
+function zInfo(s,z,parts){return `<div class="zdef">${(z==='all'?Object.keys(s.D):parts).filter(p=>s.D[p]).map(p=>`<p><b>${esc(s.L[p])}</b> ${esc(s.D[p])}</p>`).join('')}${s.table?`<table class="ztab"><thead><tr>${s.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r=>`<tr class="${'hpc'+r[0]===S.stg?'zcur':''}">${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="zsrc">${esc(s.table.note)} Current stage highlighted.</p>`:''}${s.tips?`<div class="ztips"><b>Inspection notes</b><ul>${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}<p class="zsrc">${esc(s.src)}</p><p class="zsrc">Schematic, not to scale. Exact boundaries and limits are in the AMM; the CFM guides are subordinate to the AMM.</p></div>`}
+function drawZoneRef(){
+ const box=$('zoneRef');const s=S.stg&&zsOf(S.eng,S.stg,$('f-part').value);
+ if(!s){box.hidden=true;box.innerHTML='';return}
+ box.hidden=false;const z=$('f-zone').value||'all';const parts=z.split('_');const on=k=>parts.includes(k);
+ if(['liner','dome','lliner','ldome','fntip'].includes(s.kind)){selParts=parts;const svg={liner:drawLiner,dome:drawDome,lliner:drawLLiner,ldome:drawLDome,fntip:drawFnTip}[s.kind](s,on);box.innerHTML=`<div class="zhead"><b>Zone reference · ${esc(ENG[S.eng].name)} combustor ${/liner/.test(s.kind)?'liners':s.kind==='fntip'?'fuel nozzle tip':'dome'}</b><span>Tap a zone on the drawing to select it</span></div><div class="zgrid">${svg}${zInfo(s,z,parts)}</div>`;return}
+ if(s.kind==='list'){box.innerHTML=`<div class="zhead"><b>Zone reference · ${esc(ENG[S.eng].name)} ${esc(stgOf(S.eng,S.stg).name)} ${esc(PARTS[$('f-part').value]||'')}</b><span>Definitions only</span></div><div class="zgrid" style="grid-template-columns:1fr">${zInfo(s,z,parts)}</div>`;return}
+ if(s.kind==='shroud'){box.innerHTML=`<div class="zhead"><b>Zone reference · ${esc(ENG[S.eng].name)} ${esc(stgOf(S.eng,S.stg).name)} shroud</b><span>Tap a zone on the drawing to select it</span></div><div class="zgrid">${drawShroud(s,on)}${zInfo(s,z,parts)}</div>`;return}
+ if(s.kind==='ngv'){const d=drawNgv(s,z,parts,on);box.innerHTML=`<div class="zhead"><b>Zone reference · ${esc(ENG[S.eng].name)} ${esc(stgOf(S.eng,S.stg).name)} nozzle</b><span>Tap a zone on the drawing to select it</span></div><div class="zgrid">${d.svg}${zInfo(s,z,parts)}</div>`;return}
+ const W=300,T=30,B=300,lx=60,rx=232,hi='var(--hot)';
+ const y=f=>T+(B-T)*f;
+ const surfSel=(s.surf||['le','te','cc','cv']).filter(k=>k!=='center').find(on);
+ let g='';
+ // airfoil outline path (side view)
+ const air=`M${lx+14},${T} L${rx-6},${T+4} L${rx},${B} L${lx},${B} Q${lx-6},${(T+B)/2} ${lx+14},${T} Z`;
+ g+=`<clipPath id="zc"><path d="${air}"/></clipPath><g clip-path="url(#zc)">`;
+ for(const [k,a,b] of s.bands){const sel=on(k)&&!surfSel?1:on(k)?.75:0;g+=`<rect data-z="${k}" x="0" y="${y(a)}" width="${W}" height="${y(b)-y(a)}" fill="${sel?hi:'var(--zb)'}" fill-opacity="${sel?.55:s.bands.indexOf(s.bands.find(x=>x[0]===k))%2?.55:.3}" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="4 3" style="cursor:pointer"/>`}
+ const leOn=on('le'),teOn=on('te');
+ g+=`<rect data-z="le" x="${lx-8}" y="${T}" width="30" height="${B-T}" fill="${leOn?hi:'var(--cold)'}" fill-opacity="${leOn?.7:.18}" style="cursor:pointer"/>`;
+ g+=`<rect data-z="te" x="${rx-26}" y="${T}" width="30" height="${B-T}" fill="${teOn?hi:'var(--cold)'}" fill-opacity="${teOn?.7:.18}" style="cursor:pointer"/>`;
+ if(s.center){const c0=y(s.bands[1][1]),c1=y(s.bands[2][2]);g+=`<rect data-z="areaE" x="${lx+24}" y="${c0}" width="${rx-lx-50}" height="${c1-c0}" fill="${on('areaE')?hi:'var(--zb)'}" fill-opacity="${on('areaE')?.75:.15}" stroke="var(--ink)" stroke-dasharray="2 3" style="cursor:pointer"/><text x="${(lx+rx)/2}" y="${(c0+c1)/2}" font-size="11" text-anchor="middle" fill="var(--ink)" pointer-events="none">Area E</text>`}
+ if(s.corners){[['le_areaD',lx+8],['te_areaD',rx-24]].forEach(([k,x])=>{const a=on('areaD')&&(on(k.split('_')[0])||parts.length===1);g+=`<rect data-z="${k}" x="${x}" y="${T}" width="22" height="22" fill="${a?hi:'var(--ink)'}" fill-opacity="${a?.85:.25}" stroke="var(--ink)" style="cursor:pointer"/>`})}
+ if(s.x){const xa=s.bands.find(b=>b[0]==='areaA');g+=`<rect data-z="areaX" x="150" y="${y(xa[1])}" width="16" height="${y(xa[2])-y(xa[1])}" fill="${on('areaX')?hi:'var(--ink)'}" fill-opacity="${on('areaX')?.8:.12}" stroke="var(--ink)" stroke-width="1" style="cursor:pointer"/>`}
+ // LE holes
+ if(s.le.holes){let i=0;const tot=s.le.holes.reduce((a,b)=>a+b,0);const bandsABC=s.bands.filter(b=>/^area/.test(b[0]));s.le.holes.forEach((n,bi)=>{const [,a,b]=bandsABC[bi];for(let k=0;k<n;k++){const yy=y(a)+(y(b)-y(a))*(k+.5)/n;g+=`<circle cx="${lx+8}" cy="${yy}" r="3.2" fill="var(--bg)" stroke="var(--ink)"/>`}})}
+ else if(!s.hpc){for(let k=0;k<14;k++)g+=`<circle cx="${lx+8}" cy="${T+12+k*(B-T-24)/13}" r="2.6" fill="var(--bg)" stroke="var(--ink)"/>`}
+ if(!s.hpc)for(let k=0,n=s.te.slots||12;k<n;k++){const yy=B-8-k*(B-T-16)/n;g+=`<line x1="${rx-10}" y1="${yy}" x2="${rx-1}" y2="${yy}" stroke="var(--ink)" stroke-width="2"/>`}
+ g+='</g>';
+ g+=`<path d="${air}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+ const pOn=on('plat'),rOn=on('root');
+ g+=`<rect data-z="plat" x="${lx-24}" y="${B}" width="${rx-lx+48}" height="20" rx="3" fill="${pOn?hi:'var(--zb)'}" fill-opacity="${pOn?.7:.5}" stroke="var(--ink)" stroke-width="1.5" style="cursor:pointer"/>`;
+ g+=`<rect x="${(lx+rx)/2-40}" y="${B+20}" width="80" height="26" fill="var(--zb)" fill-opacity=".35" stroke="var(--ink)" stroke-width="1"/>`;
+ if(rOn)g+=`<rect x="${lx}" y="${y(.93)}" width="${rx-lx}" height="${B-y(.93)}" fill="${hi}" fill-opacity=".7" pointer-events="none"/>`;
+ if(on('notch'))g+=`<g pointer-events="none"><path d="M${rx-30},${T+3} l6,10 l6,-10 M${rx-55},${T+2} l5,8 l5,-8" stroke="${hi}" stroke-width="3" fill="none"/></g>`;
+ if(on('tip')&&!surfSel)g+=``;
+ // labels
+ let lab='';
+ for(const [k,a,b] of s.bands){lab+=`<text x="${W+8}" y="${(y(a)+y(b))/2+4}" font-size="12" fill="var(--ink)" font-weight="${on(k)?700:400}">${esc((s.SL&&s.SL[k])||s.L[k])}</text><line x1="${rx+6}" x2="${W+4}" y1="${(y(a)+y(b))/2}" y2="${(y(a)+y(b))/2}" stroke="var(--mut)" stroke-width=".8"/>`}
+ lab+=`<text x="${W+8}" y="${B+14}" font-size="12" fill="var(--ink)" font-weight="${pOn?700:400}">${esc(s.L.plat)}</text>`;
+ lab+=`<text x="${lx-8}" y="${T-10}" font-size="12" fill="var(--ink)" font-weight="${leOn?700:400}">LE</text><text x="${rx-14}" y="${T-10}" font-size="12" fill="var(--ink)" font-weight="${teOn?700:400}">TE</text>`;
+ if(s.x)lab+=`<text x="158" y="${T-10}" font-size="11" text-anchor="middle" fill="var(--ink)" font-weight="${on('areaX')?700:400}">X</text>`;
+ // top view section
+ const ty=B+70,cOn=on('cc'),vOn=on('cv'),noTop=!!s.hpc;
+ const sec=`<g transform="translate(40,${ty})"><path data-z="cv" d="M10,40 C40,-4 200,-6 300,26 L300,30 C200,12 60,18 10,40 Z" fill="${vOn?hi:'var(--zb)'}" fill-opacity="${vOn?.75:.5}" stroke="var(--ink)" style="cursor:pointer"/><path data-z="cc" d="M10,40 C60,24 200,22 300,30 L300,34 C200,40 60,52 10,44 Z" fill="${cOn?hi:'var(--zb)'}" fill-opacity="${cOn?.75:.3}" stroke="var(--ink)" style="cursor:pointer"/><circle data-z="le" cx="12" cy="42" r="10" fill="${leOn?hi:'var(--cold)'}" fill-opacity="${leOn?.8:.35}" style="cursor:pointer"/><rect data-z="te" x="268" y="22" width="36" height="16" fill="${teOn?hi:'var(--cold)'}" fill-opacity="${teOn?.8:.35}" style="cursor:pointer"/>
+  <text x="150" y="-4" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${vOn?700:400}">${esc(s.L.cv)} side</text><text x="150" y="66" font-size="12" text-anchor="middle" fill="var(--ink)" font-weight="${cOn?700:400}">${esc(s.L.cc)} side</text><text x="-30" y="88" font-size="11" fill="var(--mut)">Top view (section)</text></g>`;
+ const H=noTop?B+70:ty+122;
+ box.innerHTML=`<div class="zhead"><b>Zone reference · ${esc(ENG[S.eng].name)} ${esc(stgOf(S.eng,S.stg).name)} blade</b><span>Tap a zone on the drawing to select it</span></div>
+ <div class="zgrid"><svg viewBox="0 0 ${W+110} ${H}" role="img" aria-label="Blade zone diagram">${g}${lab}${noTop?'':sec}<text x="${(lx+rx)/2}" y="${B+38}" font-size="11" text-anchor="middle" fill="var(--mut)">${s.hpc?'Dovetail':'Side view'}</text><text x="${lx-24}" y="${H-6}" font-size="10.5" fill="var(--mut)">${esc([s.le.lab,s.te.lab].filter(Boolean).join(' · '))}</text></svg>
+ ${zInfo(s,z,parts)}</div>`;
+}
+
+const MEAS={length:'Length',depth:'Depth',width:'Width',area:'Area',count:'Count',pct:'% chord',edge:'Distance to nearest edge',rows:'Cooling hole rows',panels:'Liner panels crossed',lands:'Dilution lands',any:'Any finding'};
+const mk=(m,n,cls,parts,lab)=>Array.from({length:n},(_,i)=>({id:m+(i+1),mod:m,name:lab+' '+(i+1),short:String(i+1),cls,parts}));
+const ENG={
+ cfm:{name:'CFM56-7B',mods:[
+  {k:'FAN',l:'Fan',st:[{id:'fan',mod:'fan',name:'Fan',short:'FAN',cls:'c fan',parts:['blade']}],h:150},
+  {k:'LPC',l:'Booster (LPC)',st:mk('lpc',3,'c',['blade','vane'],'Booster'),h:[110,100,92]},
+  {k:'HPC',l:'High-pressure compressor (HPC)',st:mk('hpc',9,'c',['blade','vane'],'HPC'),h:[88,80,73,67,62,58,55,52,50]},
+  {k:'CC',l:'Combustor',st:[{id:'cc',mod:'cc',name:'Combustor',short:'CC',cls:'h cc',parts:['liner','nozzle','dome']}],h:72},
+  {k:'HPT',l:'HPT',st:mk('hpt',1,'h',['ngv','blade','shroud'],'HPT'),h:[60]},
+  {k:'LPT',l:'LPT',st:mk('lpt',4,'h',['ngv','blade'],'LPT'),h:[82,96,110,122]}]},
+ leap:{name:'LEAP-1B',mods:[
+  {k:'FAN',l:'Fan (composite)',st:[{id:'fan',mod:'fan',name:'Fan',short:'FAN',cls:'c fan',parts:['blade']}],h:150},
+  {k:'LPC',l:'Booster (LPC)',st:mk('lpc',3,'c',['blade','vane'],'Booster'),h:[108,98,90]},
+  {k:'HPC',l:'High-pressure compressor (HPC)',st:mk('hpc',10,'c',['blade','vane'],'HPC'),h:[86,78,72,66,61,57,54,51,49,47]},
+  {k:'CC',l:'Combustor (TAPS II)',st:[{id:'cc',mod:'cc',name:'Combustor',short:'CC',cls:'h cc',parts:['liner','nozzle','dome']}],h:72},
+  {k:'HPT',l:'HPT',st:mk('hpt',2,'h',['ngv','blade','shroud'],'HPT'),h:[58,64]},
+  {k:'LPT',l:'LPT',st:mk('lpt',5,'h',['ngv','blade','shroud'],'LPT'),h:[78,90,102,114,126]}]}
+};
+const stgOf=(e,id)=>{const ids=String(id).split('|'),A=ENG[e]?.mods.flatMap(m=>m.st)||[];if(ids.length>1){const f=A.filter(s=>ids.includes(s.id));return f.length?{...f[0],name:f.map(s=>s.name).join(', ')}:undefined}return A.find(s=>s.id===id)};
+const opts=(o,keys)=>(keys||Object.keys(o)).map(k=>`<option value="${k}">${esc(Array.isArray(o[k])?o[k][0]:o[k])}</option>`).join('');
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const CFG={cfm:[['sac','SAC (/1)','sacdac'],['dac','DAC','sacdac'],['ti','Tech Insertion (/3)','ti7be'],['7be','CFM56-7BE','ti7be']],leap:[['pre454','LEAP-1B · HPT blades PRE SB 72-0454 (M52/M92)','pre454'],['post454','LEAP-1B · HPT blades POST SB 72-0454 (M96)','post454']]};
+const GRP={all:'All configurations',sacdac:'SAC / DAC',sacti:'SAC, Tech Insertion (/3), 7BE (not DAC)',dac:'DAC only',non7be:'CFM56-7B (not 7BE)',be7:'CFM56-7BE only',ti7be:'Tech Insertion (/3) / CFM56-7BE',pre454:'LEAP-1B PRE SB 72-0454',post454:'LEAP-1B POST SB 72-0454'};
+const GRPTASK={sacdac:'the 737 NG AMM (HPT stage 1 nozzle: TASK 72-00-00-220-801-F00, Page 681)',ti7be:'the 737 NG AMM (HPT stage 1 nozzle: TASK 72-00-00-200-818-F00, Page 695)',pre454:'the LEAP-1B AMM, HPT blade limits PRE SB 737-CFM-LEAP-1B-72-0454',post454:'the LEAP-1B AMM, HPT blade limits POST SB 737-CFM-LEAP-1B-72-0454',all:'LEAP-1B AMM tasks'};
+const cfgInfo=(e,c)=>(CFG[e]||[]).find(x=>x[0]===c);
+let S={eng:LS.get('bs.eng')||'cfm',cfg:null,stg:null,limits:[],findings:[],canEdit:false,canWrite:null,editId:null};
+let db=null,user=null,uid=null;
+
+function drawCfg(){
+ $('cfgs').innerHTML=CFG[S.eng].map(([k,l])=>`<button data-c="${k}" aria-pressed="${S.cfg===k}">${esc(l)}</button>`).join('');
+ const ci=cfgInfo(S.eng,S.cfg);
+ $('cfgOk').className='cfgok'+(ci?'':' no');
+ $('cfgOk').textContent=ci?`Confirmed: ${ENG[S.eng].name} ${ci[1]} — limits applied from ${GRPTASK[ci[2]]}.`:'No configuration confirmed: stages are locked.';
+ $('strip').classList.toggle('locked',!ci);
+}
+const grpNow=()=>cfgInfo(S.eng,S.cfg)?.[2]||null;
+const GRPMEM={sacti:['sac','ti','7be'],dac:['dac'],non7be:['sac','dac','ti'],be7:['7be']};
+const cfgMatch=l=>!l.cfg||l.cfg==='all'||l.cfg===grpNow()||(GRPMEM[l.cfg]||[]).includes(S.cfg);
+function drawStrip(){
+ const E=ENG[S.eng],lc=new Set(S.limits.filter(l=>l.eng===S.eng&&(!S.cfg||cfgMatch(l))).flatMap(l=>String(l.stg).split('|')));
+ const open={};S.findings.filter(f=>f.eng===S.eng&&f.status!=='ok').forEach(f=>open[f.stg]=(open[f.stg]||0)+1);
+ $('strip').innerHTML=E.mods.map(m=>`<div class="mod"><div class="mh">${esc(m.l)}</div><div class="stgs">${m.st.map((s,i)=>{const h=Array.isArray(m.h)?m.h[i]:m.h;return `<button class="stg ${s.cls}" style="height:${h}px" data-s="${s.id}" aria-pressed="${S.stg===s.id}" title="${esc(s.name)}">${lc.has(s.id)?'<span class="dot"></span>':''}${open[s.id]?`<span class="cnt">${open[s.id]}</span>`:''}${esc(s.short)}</button>`}).join('')}</div></div>`).join('');
+ $('e-cfm').setAttribute('aria-pressed',S.eng==='cfm');$('e-leap').setAttribute('aria-pressed',S.eng==='leap');
+}
+function selectStage(id){
+ S.stg=id;const s=stgOf(S.eng,id);drawStrip();
+ $('selTitle').textContent=ENG[S.eng].name+' · '+s.name;
+ const n=S.limits.filter(l=>l.eng===S.eng&&String(l.stg).split('|').includes(id)&&cfgMatch(l)).length;
+ $('selSub').textContent=n?`${n} limit row(s) defined for this stage.`:'No limits entered for this stage yet; evaluate manually against the AMM.';
+ const cur=$('f-part').value;$('f-part').innerHTML=opts(PARTS,s.parts);if(s.parts.includes(cur))$('f-part').value=cur;refreshZones();
+ evaluate();
+}
+const toMm=(v,u)=>u==='in'?v*25.4:v;
+const UL=m=>['count','rows','panels','lands'].includes(m);
+const conv=(v,u,meas)=>UL(meas)||meas==='pct'?v:meas==='area'?(u==='in'?v*645.16:v):toMm(v,u);
+function readM(){const o={};for(const k of ['length','depth','width','area','count','pct','edge','rows','panels','lands']){const v=$('m-'+k).value;if(v!=='')o[k]=parseFloat(v)}return o}
+const TK={svc:'Serviceable',ri:'Re-inspect',cis:'CIS'};
+function tiersOf(l){const t=[],h=x=>x!=null&&x!=='';
+ if(h(l.svc))t.push({max:+l.svc,kind:'svc',int:''});
+ if(h(l.ri))t.push({max:+l.ri,kind:'ri',int:l.int||''});
+ if(h(l.ri2))t.push({max:+l.ri2,kind:'ri',int:l.int2||''});
+ if(h(l.cis))t.push({max:+l.cis,kind:'cis',int:l.cisint||''});
+ return t.sort((a,b)=>a.max-b.max);}
+function judge(l,m,unit){
+ const has=Object.keys(m).length>0;
+ if(l.meas==='any')return has?{st:l.svc===0||l.svc==null?(l.cisint?'cis':'bad'):'ok',v:null,t:l.cisint?{kind:'cis',int:l.cisint}:null}:null;
+ if(m[l.meas]==null)return null;
+ const v=conv(m[l.meas],unit,l.meas),T=tiersOf(l);
+ if(isInv(l)){T.sort((a,b)=>b.max-a.max);for(let i=0;i<T.length;i++){const lim=conv(T[i].max,l.unit,l.meas);if(i===T.length-1?v>=lim:v>lim){const k=T[i].kind;return{st:k==='svc'?'ok':k==='ri'?'warn':'cis',v,t:T[i],i,T,inv:1}}}return{st:'bad',v,T,inv:1}}
+ for(let i=0;i<T.length;i++){if(v<=conv(T[i].max,l.unit,l.meas)){const k=T[i].kind;return{st:k==='svc'?'ok':k==='ri'?'warn':'cis',v,t:T[i],i,T}}}
+ return{st:'bad',v,T};
+}
+const RANK={ok:1,warn:2,cis:3,bad:4};const isInv=l=>!!l.inv||l.meas==='edge';
+const uLab=l=>UL(l.meas)?'':l.meas==='pct'?'%':l.meas==='area'?l.unit+'²':l.unit;
+const back=(v,l)=>UL(l.meas)||l.meas==='pct'?v:l.unit==='in'?(l.meas==='area'?v/645.16:v/25.4):v;
+const fmt=x=>{const n=+x;return Math.abs(n)>=10?n.toFixed(1):n.toFixed(Math.abs(n)>=1?2:3)};
+const ref=l=>'AMM '+(l.amm||'–')+(l.page?' · '+l.page:'')+(l.rev?' · rev '+l.rev:'');
+const tierTxt=(t,u,inv)=>`${TK[t.kind]} ${inv?(t.max?'> '+t.max:'≥ 0'):'≤ '+t.max} ${u}${t.int?' ('+t.int+')':''}`;
+function upper(l,r){
+ if(!r||r.v==null||l.meas==='any'||!r.T)return null;
+ const v=back(r.v,l),u=uLab(l);
+ if(r.inv){if(r.st==='bad')return null;const better=r.T[r.i-1];return{lab:'Limit ('+TK[r.t.kind]+(r.t.int?', '+r.t.int:'')+')',lim:r.t.max,u,mlab:better?'Needed for '+TK[better.kind]:'Margin',m:better?better.max-v:v-r.t.max,next:better?'Better class needs more than '+better.max+' '+u:'Best class reached'}}
+ if(r.st==='bad'){const ex=r.T[r.T.length-1];if(!ex)return null;return{lab:'Highest limit exceeded ('+TK[ex.kind]+')',lim:ex.max,u,mlab:'Over limit by',m:v-ex.max,next:`Action: ${l.act||'refer to AMM'}`}}
+ const nx=r.T[r.i+1];
+ return{lab:'Upper limit ('+TK[r.t.kind]+(r.t.int?', '+r.t.int:'')+')',lim:r.t.max,u,mlab:'Margin to limit',m:r.t.max-v,next:nx?'Next limit: '+tierTxt(nx,u):`Above this: ${l.act||'refer to AMM'}`};
+}
+const LEAPREV='737 MAX AMM via NotebookLM (Ch.72 effective pages Sep 15/2026)';
+function taskRef(e,stg,part){
+ const st=String(stg),n=+(st.match(/\d+$/)||[0])[0],P=x=>x;
+ if(e==='leap'){
+  if(st==='fan')return{t:'No borescope task for the fan. Visual: TASK 72-22-02-200-801-G00 (Fan Blade Inspection), Figure 601/72-22-02-990-810-G00; LPC stage 1 IGV: TASK 72-21-00-220-801-G00.',p:'',x:'Direct visual inspection'};
+  if(/^lpc/.test(st))return{t:'TASK 72-00-00-290-803-G00 Booster Blades and Vanes Borescope Inspection · SUBTASK 72-00-00-211-001-G00',p:'P/B 601, ends Page 639 · Figure 608/72-00-00-990-849-G00 (Pages 638-639)',x:`Ports A and B (3:30 o'clock) for stages 2-4 LE and booster inlet; port C for stage 4 TE. AMM numbers booster stages 2-4: this page's Booster ${n} = AMM booster stage ${n+1}.`};
+  if(/^hpc/.test(st)){const sub=n===1?'SUBTASK 72-00-00-211-004-G00 (stage 1 blisk airfoils)':n<=5?'stage '+n+' blisk subtask not found in the source excerpts':n<=9?'SUBTASK 72-00-00-220-004-G00 (stages 6-9 blades)':'SUBTASK 72-00-00-220-004-G00 (stage 10 blades, optional, PRE SB 72-0161 only)';return{t:'TASK 72-00-00-290-804-G00 High Pressure Compressor Section Borescope Detailed Inspection · '+sub,p:'Starts Page 639 · Figures 609-613 (Fig. 613/72-00-00-990-861-G00 Page 665), Table 601',x:'Ports C through M (port D only for stage 1 blisk blending; port M only PRE SB 72-0161). VSV shift for stages 1-4 access: TASK 75-31-00-910-801-G00.'+(part==='vane'?' HPC vane / IGV / VSV subtasks were not found in the source excerpts.':'')}}
+  if(st==='cc'){const sub={dome:'SUBTASK 72-00-00-211-007-G00 (deflectors, dome plate), -211-008-G00 (mixer TE), -211-025-G00 (mixer hooks / weld pins)',nozzle:'SUBTASK 72-00-00-211-009-G00 (fuel nozzle tips)',liner:'SUBTASK 72-00-00-211-010-G00 (inner liner), -211-011-G00 (outer liner)'}[part]||'';return{t:'TASK 72-00-00-290-805-G00 Combustion Section and HPT Stage 1 Nozzle LE Detailed Inspection · '+sub+' · general surfaces -211-006-G00',p:'Starts Page 665, limits Pages 669-678 · Figures 614-621, Tables 602-603',x:'Ports N (38 deg) and O (322 deg), igniter ports (150 and 170 deg); cold side through fuel nozzle bolt holes (SUBTASK -290-009/-010-G00).'}}
+  if(st==='hpt1'&&part==='ngv')return{t:'LE and platforms: TASK 72-00-00-290-805-G00 (SUBTASK -211-014-G00 LE, -211-016-G00 platforms). Airfoil: TASK 72-00-00-290-806-G00 (SUBTASK -220-010-G00 concave, -220-011-G00 convex, -220-012-G00 TE, -220-013-G00 all areas, -220-014-G00 platforms). 360 deg flexible: TASK 72-00-00-290-807-G00',p:'805: Pages 677-679, Fig. 617 · 806: from Page 698.5, Fig. 622 · 807: Page 698.62',x:'LE: ports N and O. Other areas: port P (807: port P).'};
+  if(st==='hpt1'&&part==='blade')return{t:'TASK 72-00-00-290-806-G00 HPT Section Detailed Inspection · PRE SB 72-0454: SUBTASK -211-017 (coating), -220-016 (LE), -220-017 (TE), -220-018/-019/-021 (concave/convex), -220-020 (tip), -220-022 (tip build-up), -220-023 (platform) · POST SB 72-0454: -220-047 (coating), -220-048 (LE), -220-049 (TE), -220-050 (concave/convex), -220-051 (tip), -220-052 (tip build-up), -220-053 (platform). Tip notches: TASK 72-00-00-290-812-G00',p:'806: from Page 698.5, Figure 622/72-00-00-990-845-G00 · 812: Page 698.88, Fig. 627, Table 605',x:'Ports P (87 deg), Q (97 deg), R (130 deg).'};
+  if(st==='hpt1'&&part==='shroud')return{t:'TASK 72-00-00-290-806-G00 · SUBTASK 72-00-00-220-015-G00 (stage 1 shroud). 360 deg flexible: TASK 72-00-00-290-808-G00',p:'806: Fig. 622 · 808: Page 698.67, Figure 624/72-00-00-990-846-G00',x:'Ports P and Q.'};
+  if(st==='hpt2'&&part==='ngv')return{t:'TASK 72-00-00-290-806-G00 · SUBTASK -220-029-G00 (platforms), -220-030-G00 (vane airfoils). 360 deg flexible: TASK 72-00-00-290-809-G00 (SUBTASK -290-007-G00 LE and TE)',p:'806: Fig. 622 · 809: Page 698.74, Fig. 625',x:'Port Q.'};
+  if(st==='hpt2'&&part==='blade')return{t:'TASK 72-00-00-290-806-G00 · SUBTASK -220-024-G00 (LE), -220-025-G00 (TE), -220-026-G00 (concave/convex), -220-028-G00 (tip shelf), -211-024-G00 (TBC)',p:'From Page 698.5, Fig. 622',x:'Ports Q and R.'};
+  if(st==='hpt2'&&part==='shroud')return{t:'TASK 72-00-00-290-806-G00 · SUBTASK -220-031-G00. 360 deg flexible: TASK 72-00-00-290-810-G00 (SUBTASK -290-008-G00)',p:'810: Page 698.82',x:'Port Q.'};
+  if(/^lpt/.test(st)){const b={1:'-220-032-G00',4:'-220-035-G00',5:'-220-036-G00'}[n],v={1:'-220-038-G00',2:'-220-039-G00'}[n],sh={1:'-220-043-G00',2:'-220-044-G00',3:'-210-020-G00'}[n];const shs={1:'-220-043-G00',2:'-220-044-G00',3:'-210-020-G00',4:'-210-021-G00',5:'-210-022-G00'}[n];const sub=part==='shroud'?'SUBTASK 72-00-00'+shs+' (stage '+n+' shroud segments)':part==='blade'?(b?'SUBTASK 72-00-00'+b+' (stage '+n+' blades)':'stage '+n+' blade subtask not found in the source excerpts'):(v?'SUBTASK 72-00-00'+v+' (stage '+n+' nozzle)':'stage '+n+' nozzle subtask not found in the source excerpts');return{t:'TASK 72-00-00-290-811-G00 LPT Section Borescope Inspection · '+sub+(sh?' · shroud SUBTASK 72-00-00'+sh:''),p:'Starts Page 698.97 · Figure 628/72-00-00-990-858-G00 (Sheets 1-33); ports Fig. 607',x:'Ports R (130 deg), S, T, U, V. LEAP-1B LPT has stages 1-5.'}}
+ }
+ if(e==='cfm'){
+  if(/^lpt/.test(st)){if(part==='ngv')return n===1?{t:'TASK 72-00-00-200-811-F00 Stage 1 LPT Nozzle Borescope Inspection · SUBTASK 72-00-00-210-082-F00',p:'Page 698.73 · Figures 641-643',x:'Ports S16 and S17 (rigid) or S16 / S17 (flexible 360 deg).'}:{t:'TASK 72-00-00-200-812-F00 Stage 2-4 LPT Nozzle Guide Vanes Inspection · SUBTASK 72-00-00-210-089-F00',p:'P/B 601 from Page 698.84 · Figure 644',x:'Ports S16 / S17 (stage 2), S18-S20 (stages 2-4, front to rear).'};return n<=3?{t:'TASK 72-00-00-200-808-F00 Stages 1-3 LPT Blades Borescope Inspection · SUBTASK 72-00-00-210-065-F00',p:'Page 698.35 · Table 601, Figures 633, 634, 636',x:['','LE S16-S17, TE S18','LE S18, TE S19','LE S19, TE S20'][n]}:{t:'TASK 72-00-00-200-809-F00 Stage 4 LPT Blades Borescope Inspection · SUBTASK 72-00-00-210-072-F00',p:'Page 698.56 · Figures 637-640',x:'LE port S20.'}}
+  if(st==='fan')return{t:'No borescope task for the fan in the borescope section: use the fan blade visual inspection in the AMM.',p:'',x:'Direct visual inspection'};
+  if(/^lpc/.test(st))return{t:'TASK 72-00-00-200-803-F00 Stages 2-4 Booster Blades and Vanes Borescope Inspection · '+(part==='vane'?'SUBTASK 72-00-00-210-009-F00 (vanes)':'SUBTASK 72-00-00-210-007-F00 (stage 2 blades), -210-010-F00 (stage 3 TE / stage 4 LE)'),p:'P/B 601 from Page 609 · Figure 603 (access), Figure 604 (zones)',x:`AMM booster stage ${n+1} (this page: Booster ${n}). Stage 2 through the booster inlet; stages 3-4 through port S0.`};
+  if(/^hpc/.test(st))return{t:'TASK 72-00-00-200-804-F00 HP Compressor Blades Borescope Inspection · SUBTASK 72-00-00-290-011-F00 (limits)'+([2,4,6,8].includes(n)?' · also TASK 72-00-00-200-817-F00 (stages 2, 4, 6 and 8)':'')+' · Repair: TASK 72-00-00-300-801-F00',p:'P/B 601 from Page 619'+([2,4,6,8].includes(n)?' (817: Page 640)':'')+' · Figures 605-609 (zones Fig. 608, Table A)',x:'Port S'+n+' (LE)'+(n<9?', S'+(n+1)+' (TE)':'')+'. Depth is measured along the axis of the damage.'};
+  if(st==='cc'){const sub={liner:'SUBTASK 72-00-00-210-030-F00 (inner and outer liners)',dome:'SUBTASK 72-00-00-210-029-F00 (spectacle plate, deflectors, sleeves, swirlers)',nozzle:'SUBTASK 72-00-00-210-115-F00 (fuel nozzle tips after birdstrike/FOD, Fig. 615)'}[part]||'';return{t:'SAC and /3: TASK 72-00-00-200-805-F00 Combustion Section Borescope Inspection · '+sub+' · all surfaces -210-118-F00. DAC: task not found in the notebook sources - use the DAC combustor task in the AMM',p:'P/B 601 from Page 650 · Fig. 612 (SAC), Fig. 613 (Page 674), Fig. 615 (after bird strike)',x:'Fuel nozzle tips: the primary tips must be in the inner diameter of the primary swirler; deflector-to-spectacle-plate opening more than 0.080 in (2.03 mm) and not more than 0.300 in (7.62 mm).'}}
+  if(st==='hpt1'&&part==='ngv')return{t:'SAC/DAC: TASK 72-00-00-220-801-F00 · TI (/3) and 7BE: TASK 72-00-00-200-818-F00',p:'SAC/DAC from Page 681 (Fig. 616-619) · TI/7BE from Page 695 (Fig. 620-623)',x:''};
+  if(st==='hpt1'&&part==='blade')return{t:'TASK 72-00-00-200-807-F00 HPT Blades Borescope Inspection (all configurations)',p:'P/B 601 from Page 698.11 · Figures 624-630 (zones Fig. 627)',x:''};
+  if(st==='hpt1'&&part==='shroud')return{t:'TASK 72-00-00-200-815-F00 HPT Shrouds Borescope Inspection',p:'Page 698.29',x:''};
+ }
+ return null;
+}
+const trTxt=r=>r?[r.t,r.p,r.x].filter(Boolean).join(' · '):'';
+
+function evaluate(){
+ const vd=$('verdict'),rows=$('limRows');vd.className='verdict';
+ const m=readM(),unit=$('f-unit').value;
+ if(!S.cfg){vd.innerHTML='<div class="big">Confirm configuration</div><p>Step 1: select the engine configuration at the top of the page before evaluating damage.</p>';rows.innerHTML='';$('ammRef').innerHTML='';return null}
+ if(!S.stg){vd.innerHTML='<div class="big">No stage selected</div><p>Select the stage you are inspecting on the engine strip.</p>';rows.innerHTML='';$('ammRef').innerHTML='';return null}
+ const part=$('f-part').value,dmg=$('f-dmg').value,zone=$('f-zone').value;
+ const L=S.limits.filter(l=>l.eng===S.eng&&cfgMatch(l)&&String(l.stg).split('|').includes(S.stg)&&l.part===part&&String(l.dmg).split('|').includes(dmg)&&zoneMatch(l.zone,zone));
+ const TR=taskRef(S.eng,S.stg,part);
+ if(!L.length){vd.className='verdict';vd.innerHTML=`<div class="big">No numeric limit in the library</div><p>${TR?'Evaluate this damage with the AMM task below and consult Engineering if needed.':'Refer to the relevant AMM borescope task and consult Engineering if needed.'}</p>${TR?`<p style="font-size:14px;font-weight:600">${esc(TR.t)}</p><p style="font-size:13.5px;opacity:.9">${esc([TR.p,TR.x].filter(Boolean).join(' · '))}</p>`:''}`;rows.innerHTML='';$('ammRef').innerHTML=TR?`<span><b>AMM task</b> · ${esc(TR.t)}</span>${TR.p?`<span><b>Page / figure</b> · ${esc(TR.p)}</span>`:''}${TR.x?`<span><b>Access</b> · ${esc(TR.x)}</span>`:''}`:'<span>No AMM reference in the library for this selection yet</span>';return{status:'na',L:[],ref:trTxt(TR)}}
+ const res=L.map(l=>({l,r:judge(l,m,unit)}));
+ const refs=[...new Set(L.map(ref))];$('ammRef').innerHTML=refs.map(x=>`<span><b>${esc(DMG[dmg][0])}</b> · ${esc(x)}</span>`).join('')+(TR?`<span><b>AMM task</b> · ${esc(TR.t)}${TR.x?' · '+esc(TR.x):''}</span>`:'');
+ const done=res.filter(x=>x.r);
+ rows.innerHTML=res.map(({l,r})=>{const u=UL(l.meas)?'':l.meas==='pct'?'%':l.meas==='area'?l.unit+'²':l.unit;
+  const up=upper(l,r);
+  return `<div class="lrow ${r?r.st:''}"><b>${esc(MEAS[l.meas])} · ${esc(zl(l.eng,l.stg,l.part,l.zone))}</b> — ${esc(tiersOf(l).sort((a,b)=>isInv(l)?b.max-a.max:a.max-b.max).map(t=>tierTxt(t,u,isInv(l))).join(' · ')||'no numeric limit')}${up?`<span class="uprow">${esc(up.lab)}: ${esc(fmt(up.lim))} ${esc(up.u)} · ${esc(up.mlab)}: ${esc(fmt(up.m))} ${esc(up.u)}</span><small>${esc(up.next)}</small>`:''}<small>Beyond limits: ${esc(l.act||'refer to AMM')} · ${esc(ref(l))}${l.note?' · '+esc(l.note):''}</small></div>`}).join('');
+ if(!done.length){vd.innerHTML=`<div class="big">Awaiting measurement</div><p>${L.length} limit row(s) apply to this combination. Enter the measurements they call for.</p>`;return{status:'pending',L,refs,miss:L.filter(l=>l.meas!=='any')}}
+ const grp={};done.forEach(x=>{const g=x.l.alt||x.l._id||Math.random();if(!grp[g]||RANK[x.r.st]<RANK[grp[g].r.st])grp[g]=x});
+ const worst=Object.values(grp).reduce((a,b)=>RANK[b.r.st]>RANK[a.r.st]?b:a);const st=worst.r.st;
+ vd.className='verdict '+st;
+ const T={ok:['Serviceable','Measurements are within the defined limits.'],warn:['Re-inspection required','Repetitive inspection interval: '+(worst.r.t?.int||worst.l.int||'refer to AMM')+'. Save the finding and add it to the follow-up plan.'],cis:['Continue-in-service (CIS) only','CIS limit: '+(worst.r.t?.int||'refer to AMM')+'. Over the serviceable limits: plan the correction before the CIS limit ends and inform the coordinator and Engineering.'],bad:['Beyond limits','Required action: '+(worst.l.act||'refer to AMM')+'. Report to the coordinator and Engineering.']}[st];
+ const up=upper(worst.l,worst.r);
+ vd.innerHTML=`<div class="big">${esc(T[0])}</div><p>${esc(T[1])}</p>${up?`<div class="upper"><div><small>${esc(up.lab)}</small><b>${esc(fmt(up.lim))} ${esc(up.u)}</b></div><div><small>${esc(up.mlab)}</small><b>${esc(fmt(up.m))} ${esc(up.u)}</b></div><div style="grid-column:1/-1"><small>${esc(up.next)}</small></div></div>`:''}<p style="font-size:15px;font-weight:600">${esc(DMG[dmg][0])} → ${esc(ref(worst.l))}</p><p style="opacity:.85;font-size:14px">Governing row: ${esc(MEAS[worst.l.meas])}${done.length<L.length?' · '+(L.length-done.length)+' row(s) without a measurement':''}</p>`;
+ const iv=worst.r.t?.int||(st==='warn'?worst.l.int:'')||'';
+ return{status:st,L,refs,gov:worst.l,gt:worst.r.t,miss:res.filter(x=>!x.r&&x.l.meas!=='any').map(x=>x.l),ref:ref(worst.l),up:up?`${up.lab}: ${fmt(up.lim)} ${up.u}`:'',interval:st==='warn'?'Repetitive inspection interval: '+(iv||'refer to AMM'):st==='cis'?'CIS limit: '+(iv||'refer to AMM'):''};
+}
+
+const ST={ok:['p-ok','Serviceable'],warn:['p-warn','Re-inspect'],cis:['p-cis','CIS'],bad:['p-bad','Beyond limits'],na:['p-na','No limit'],pending:['p-na','Incomplete']};
+async function drawFindings(){
+ const q=$('q').value.toLowerCase(),qs=$('qs').value;
+ const F=S.findings.filter(f=>(!qs||f.status===qs)&&(!q||[f.esn,f.tail,stgOf(f.eng,f.stg)?.name].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+ let ps={};try{if(user&&user.profiles)ps=await user.profiles([...new Set(F.map(f=>f.by).filter(Boolean))])||{}}catch(e){}
+ $('fBody').innerHTML=F.length?F.map(f=>{const s=ST[f.status]||ST.na,u=f.unit||'mm';const ms=Object.entries(f.m||{}).map(([k,v])=>`${MEAS[k]||k} ${v}${UL(k)?'':k==='pct'?'%':k==='area'?' '+u+'²':' '+u}`).join(', ');
+  return `<tr><td style="white-space:nowrap">${esc((f.at||'').slice(0,10))}</td><td>${esc(f.tail)} / ${esc(f.esn)} <small>(${esc(f.pos)})</small></td><td>${esc(ENG[f.eng]?.name)}${cfgInfo(f.eng,f.cfg)?`<br><small>${esc(cfgInfo(f.eng,f.cfg)[1])}</small>`:''}</td><td>${esc(stgOf(f.eng,f.stg)?.name)} · ${esc(PARTS[f.part])}</td><td>${esc(DMG[f.dmg]?.[0])} · ${esc(zl(f.eng,f.stg,f.part,f.zone))}${f.ammref?`<br><small>${esc(f.ammref)}</small>`:''}${f.upper?`<br><small>${esc(f.upper)}</small>`:''}</td><td>${esc(ms)}${f.note?`<br><small>${esc(f.note)}</small>`:''}</td><td><span class="pill ${s[0]}">${s[1]}</span>${f.interval?`<small class="ivl">${esc(f.interval)}</small>`:''}${(f.checks||[]).length?`<small class="oi">Open items at save:<br>${f.checks.map(x=>'• '+esc(x)).join('<br>')}</small>`:''}</td><td>${(f.photos||[]).length?`<div class="lt">${f.photos.filter(x=>/^[A-Za-z0-9_-]+$/.test(x)).map((id,i)=>`<button data-ph="${esc(f._id)}" data-i="${i}" aria-label="Open photo ${i+1}"><img data-sid="${esc(id)}" src="${PURL(id)}" alt="Damage photo ${i+1}" loading="lazy"></button>`).join('')}</div>`:''}</td><td>${esc((ps[f.by]&&ps[f.by].name)||'Technician')}</td><td>${S.canEdit?`<button class="btn" data-delf="${esc(f._id)}">Delete</button>`:''}</td></tr>`}).join(''):`<tr><td colspan="10" class="sub">${db?'No findings recorded yet.':'The shared log is not available in this view.'}</td></tr>`;
+}
+function drawLimits(){
+ const q=$('lq').value.toLowerCase();
+ const L=S.limits.filter(l=>!q||JSON.stringify(l).toLowerCase().includes(q)).sort((a,b)=>(a.eng+a.stg).localeCompare(b.eng+b.stg));
+ $('lBody').innerHTML=L.length?L.map(l=>`<tr><td>${esc(ENG[l.eng]?.name)} · ${esc(stgOf(l.eng,l.stg)?.name||l.stg)}<br><small>${esc(GRP[l.cfg||'all'])}</small></td><td>${esc(PARTS[l.part]||l.part)} · ${esc(String(l.dmg).split('|').map(d=>DMG[d]?.[0]||d).join(' / '))} · ${esc(zl(l.eng,l.stg,l.part,l.zone))}</td><td>${esc(MEAS[l.meas]||l.meas)}${uLab(l)?` (${esc(uLab(l))})`:''}</td><td style="text-align:right">${esc(l.svc??'–')}</td><td>${tiersOf(l).filter(t=>t.kind!=='svc').map(t=>`${TK[t.kind]} ≤ ${esc(t.max)}${t.int?`<br><small>${esc(t.int)}</small>`:''}`).join('<br>')||'–'}</td><td>${esc(l.act)}</td><td>${esc(l.amm)}${l.page?`<br><small>${esc(l.page)}</small>`:''}<br><small>rev ${esc(l.rev)}</small></td><td>${S.canEdit?`<button class="btn" data-edl="${esc(l._id)}">Edit</button> <button class="btn" data-dell="${esc(l._id)}">Delete</button>`:''}</td></tr>`).join(''):`<tr><td colspan="8" class="sub">No limits entered yet. ${S.canEdit?'Add them with the form above or the NotebookLM import.':'The engine coordinator will add the limits.'}</td></tr>`;
+}
+function fillLStages(){const e=$('l-eng').value,cur=$('l-stg').value;$('l-stg').innerHTML=ENG[e].mods.flatMap(m=>m.st).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');if(stgOf(e,cur))$('l-stg').value=cur;fillLParts()}
+function fillLParts(){const s=stgOf($('l-eng').value,$('l-stg').value);const cur=$('l-part').value;$('l-part').innerHTML=opts(PARTS,s.parts);if(s.parts.includes(cur))$('l-part').value=cur;refreshLZones()}
+const LF=['eng','cfg','stg','part','dmg','zone','meas','unit','svc','ri','int','ri2','int2','cis','cisint','alt','inv','act','amm','page','rev','note'];
+function resetL(){S.editId=null;['svc','ri','int','ri2','int2','cis','cisint','alt','inv','act','amm','page','rev','note'].forEach(k=>$('l-'+k).value='');$('lSave').textContent='Save limit'}
+const clean=o=>{const r={};LF.forEach(k=>{let v=o[k];if(k==='cfg'&&!v)v='all';if(['svc','ri','ri2','cis'].includes(k))v=v===''||v==null?null:+v;else v=v==null?'':String(v);r[k]=v});return r};
+const valid=r=>ENG[r.eng]&&GRP[r.cfg]&&stgOf(r.eng,r.stg)&&PARTS[r.part]&&String(r.dmg).split('|').every(d=>DMG[d])&&zoneValid(r)&&MEAS[r.meas]&&(r.unit==='mm'||r.unit==='in');
+
+$('f-dmg').innerHTML=opts(DMG);$('f-zone').innerHTML=opts(ZONES);$('l-dmg').innerHTML=opts(DMG);$('l-zone').innerHTML=opts(ZONES);$('l-meas').innerHTML=opts(MEAS);
+
+const stgList=e=>ENG[e].mods.flatMap(m=>m.st).map(s=>s.id+' = '+s.name).join(', ');
+$('prompt').textContent=`From the source documents (B737NG and B737 MAX AMM), extract the borescope inspection limits as the JSON array described below. Write one object per limit. Do not estimate; use null for any value the documents do not give.
+Fields:
+eng: "cfm" (CFM56-7B) or "leap" (LEAP-1B)
+cfg: "sacdac" (CFM56-7B SAC/DAC task), "ti7be" (CFM56-7B Tech Insertion /3 and 7BE task) or "all" (same limit for every configuration; always "all" for LEAP-1B)
+stg: for CFM56-7B ${stgList('cfm')}; for LEAP-1B ${stgList('leap')}
+part: ${Object.keys(PARTS).join(' | ')}
+dmg: ${Object.keys(DMG).join(' | ')}
+zone: ${Object.keys(ZONES).join(' | ')}; for HPT stage 1 BLADES use: CFM56-7B ${ZS['cfm:hpt1:blade'].combos.join(' | ')}; LEAP-1B ${ZS['leap:hpt1:blade'].combos.join(' | ')}
+meas: ${Object.keys(MEAS).join(' | ')}
+unit: "mm" or "in" (the unit used in the document)
+svc: maximum serviceable value (number)
+ri: maximum value serviceable with re-inspection (number or null)
+int: re-inspection interval (text, e.g. "250 FC")
+act: action required when beyond limits (text)
+amm: AMM task number, page: AMM page block / page / figure where the limit is given, rev: revision, note: additional conditions
+Return only the JSON array.`;
+
+$('cfgs').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.cfg=b.dataset.c;drawCfg();drawStrip();if(S.stg)selectStage(S.stg);else evaluate()});
+$('strip').addEventListener('click',e=>{const b=e.target.closest('.stg');if(b)selectStage(b.dataset.s)});
+const setEng=e=>{S.eng=e;LS.set('bs.eng',e);S.stg=null;S.cfg=null;drawCfg();$('selTitle').textContent='Select a stage';$('selSub').textContent='Tap a stage on the engine strip above.';$('f-part').innerHTML='';drawStrip();evaluate()};
+$('e-cfm').onclick=()=>setEng('cfm');$('e-leap').onclick=()=>setEng('leap');
+document.querySelectorAll('#f-part,#f-dmg,#f-zone,#f-unit,[id^=m-]').forEach(el=>el.addEventListener('input',evaluate));
+$('clearF').onclick=()=>{document.querySelectorAll('[id^=m-]').forEach(i=>i.value='');$('r-note').value='';clearPhotos();evaluate()};
+$('q').oninput=drawFindings;$('qs').onchange=drawFindings;$('lq').oninput=drawLimits;
+$('l-eng').onchange=fillLStages;$('l-part').onchange=refreshLZones;$('f-part').addEventListener('change',()=>{refreshZones();evaluate()});
+const setBg=b=>{document.documentElement.dataset.bg=b;document.querySelectorAll('.bgsw button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.bg===b));try{localStorage.setItem('bsi-bg',b)}catch(e){}};
+const phFix=()=>document.querySelectorAll('input:not([placeholder]):not([type=file]):not([type=checkbox]):not([type=radio]),textarea:not([placeholder])').forEach(e=>e.placeholder=' ');phFix();new MutationObserver(phFix).observe(document.body,{childList:true,subtree:true});
+document.querySelector('.bgsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setBg(b.dataset.bg)});
+{let b='cream';try{b=localStorage.getItem('bsi-bg')||'cream'}catch(e){}setBg(b)}$('f-zone').addEventListener('change',drawZoneRef);
+$('zoneRef').addEventListener('click',e=>{const t=e.target.closest('[data-z]');if(!t)return;const k=t.dataset.z,s=zsOf(S.eng,S.stg,$('f-part').value);if(!s)return;const cur=($('f-zone').value||'all').split('_');const surf=s.surf||['le','te','cc','cv'];const isS=surf.includes(k);const area=cur.find(p=>/^(area|dim|l25)/.test(p));const sf=cur.find(p=>surf.includes(p));let pick=isS?(area&&s.combos.includes(k+'_'+area)?k+'_'+area:s.combos.find(c=>c.startsWith(k+'_'))):/^(area|dim|l25)/.test(k)?((sf&&s.combos.includes(sf+'_'+k))?sf+'_'+k:(s.combos.find(c=>c===(s.hpc?'center_':'')+k)||s.combos.find(c=>c.endsWith('_'+k))||k)):k;if(!s.combos.includes(pick))pick=s.combos.find(c=>c.split('_').includes(k))||'all';$('f-zone').value=pick;drawZoneRef();evaluate()});$('l-stg').onchange=fillLParts;$('lReset').onclick=resetL;
+['r-tail','r-esn'].forEach(k=>{const v=LS.get('bs.'+k);if(v)$(k).value=v;$(k).addEventListener('change',()=>LS.set('bs.'+k,$(k).value))});
+
+let PH=[],assets=null;
+function drawThumbs(){$('thumbs').innerHTML=PH.map((p,i)=>`<figure><img src="${p.url}" alt="Selected photo ${i+1}"><button data-rm="${i}" aria-label="Remove photo">×</button></figure>`).join('')}
+$('r-photo').addEventListener('change',e=>{for(const f of e.target.files){if(PH.length>=8)break;if(!/jpe?g$/i.test(f.type)&&!/\.jpe?g$/i.test(f.name))continue;PH.push({file:f,url:URL.createObjectURL(f)})}e.target.value='';drawThumbs()});
+$('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const [x]=PH.splice(+b.dataset.rm,1);URL.revokeObjectURL(x.url);drawThumbs()});
+async function shrink(file){
+ if(file.size<2.5e6)return file;
+ try{const bmp=await createImageBitmap(file);const k=Math.min(1,2400/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));return b&&b.size<file.size?b:file}catch(e){return file}
+}
+const IM_DEF='C:\\Program Files\\Waygate Technologies\\Inspection Manager\\IMShell.exe';
+let desk=null;
+const imMsg=t=>{$('imNote').textContent=t};
+async function initDesk(){
+ try{desk=await claude.use('desktop')}catch(e){desk=null}
+ if(!desk?.childProcess){
+  let st='unavailable';try{st=await desk?.install?.state()||'unavailable'}catch(e){}
+  if(st==='available'||st==='installed'){
+   imMsg(st==='installed'?'Open the installed desktop app to launch Inspection Manager and attach re-measured images from your folders.':'To launch Inspection Manager from this page, install it as a desktop app (Claude desktop app on the Windows PC where Inspection Manager is installed).');
+   const b=document.createElement('button');b.className='btn pri';b.style.marginTop='10px';b.textContent=st==='installed'&&desk.install.open?'Open desktop app':'Install as desktop app';
+   b.onclick=async()=>{try{const r=await (st==='installed'&&desk.install.open?desk.install.open():desk.install.request());if(r==='installed'){imMsg('Installed. Open the app from your apps (or the button) to use Inspection Manager.')}}catch(e){imMsg('Could not start install: '+e.message)}};
+   $('imInstall').replaceChildren(b);
+  }else imMsg(window.__web?'Inspection Manager cannot be started from the web version. Open it on the PC, re-measure there, and attach the exported JPEG photos to the finding below.':'Launching Inspection Manager works only in this page\'s desktop app. Open this page in the Claude desktop app on the Windows PC where Inspection Manager is installed and choose Install as app.');
+  return;
+ }
+ try{drawIcon()}catch(e){}
+ let plat='';try{plat=await desk.os.platform()}catch(e){}
+ if(plat&&plat!=='win32'){imMsg('Inspection Manager runs on Windows; this computer is '+plat+'.');return}
+ $('imTools').hidden=false;$('imExe').value=LS.get('bs.imExe')||IM_DEF;$('imDir').value=LS.get('bs.imDir')||'';
+ imMsg('Opens Inspection Manager for re-measurement. Save the measured image there, then list your folder and attach it to this finding.');
+}
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#161b22';g.fillRect(0,0,256,256);g.strokeStyle='#e0621a';g.lineWidth=18;g.beginPath();g.arc(128,128,78,0,Math.PI*2);g.stroke();g.fillStyle='#2f74c0';for(let k=0;k<8;k++){g.save();g.translate(128,128);g.rotate(k*Math.PI/4);g.fillRect(-9,-62,18,44);g.restore()}g.fillStyle='#fff';g.beginPath();g.arc(128,128,16,0,Math.PI*2);g.fill();desk.app.dock.setIcon(c.toDataURL('image/png')).catch(()=>{})}
+function launchIM(file){
+ const exe=$('imExe').value.trim()||IM_DEF;LS.set('bs.imExe',exe);
+ try{const cp=desk.childProcess.spawn(exe,file?[file]:[]);cp.on('error',e=>imMsg('Could not start Inspection Manager: '+e.message+(String(e.message).startsWith('ENOENT')?' — check the program path.':String(e.message).startsWith('EPERM')?' — allow full access for this app when asked.':'')));imMsg(file?'Inspection Manager started with '+file.split('\\').pop()+'. If it opens without the image, open the file from Inspection Manager\'s own browser.':'Inspection Manager started.')}catch(e){imMsg('Could not start Inspection Manager: '+e.message)}
+}
+async function listIM(){
+ const dir=$('imDir').value.trim().replace(/[\\/]+$/,'');if(!dir){imMsg('Enter the folder where Mentor / Inspection Manager images are saved.');return}
+ LS.set('bs.imDir',dir);$('imFiles').textContent='Reading folder…';
+ try{const ents=(await desk.fs.readdir(dir)).filter(e=>e.isFile&&/\.(jpe?g|mp4|avi|mdv)$/i.test(e.name));
+  const st=await Promise.all(ents.map(async e=>{try{return{e,s:await desk.fs.stat(dir+'\\'+e.name)}}catch(x){return{e,s:{mtimeMs:0,size:0}}}}));
+  st.sort((a,b)=>b.s.mtimeMs-a.s.mtimeMs);
+  $('imFiles').innerHTML=st.length?st.slice(0,40).map(({e,s},i)=>`<div><span>${esc(e.name)} <small class="sub">${esc(new Date(s.mtimeMs).toLocaleString())} · ${(s.size/1e6).toFixed(1)} MB</small></span><span style="display:flex;gap:6px">${/\.jpe?g$/i.test(e.name)?`<button class="btn" data-att="${i}">Attach</button>`:''}<button class="btn" data-rem="${i}">Re-measure in IM</button></span></div>`).join(''):'<div>No images or videos in this folder.</div>';
+  $('imFiles')._list=st.slice(0,40).map(x=>dir+'\\'+x.e.name);
+ }catch(e){$('imFiles').textContent='';imMsg('Could not read the folder: '+e.message)}
+}
+$('imOpen').onclick=()=>launchIM();$('imList').onclick=listIM;
+$('imFiles').addEventListener('click',async e=>{const L=$('imFiles')._list||[];const a=e.target.closest('[data-att]'),r=e.target.closest('[data-rem]');
+ if(r)launchIM(L[+r.dataset.rem]);
+ if(a){const path=L[+a.dataset.att];if(PH.length>=8){imMsg('Up to 8 photos per finding.');return}
+  try{const bytes=await desk.fs.readFile(path);const f=new File([bytes],path.split('\\').pop(),{type:'image/jpeg'});PH.push({file:f,url:URL.createObjectURL(f)});drawThumbs();a.textContent='Attached';a.disabled=true}catch(x){imMsg('Could not read '+path.split('\\').pop()+': '+x.message)}}
+});
+function clearPhotos(){PH.forEach(p=>URL.revokeObjectURL(p.url));PH=[];drawThumbs()}
+let LBf=null,LBi=0;
+function lbShow(){const ids=LBf.photos;$('lbImg').dataset.sid=ids[LBi];$('lbImg').src=PURL(ids[LBi]);$('lbCap').textContent=LBf.cap?`${LBi+1} / ${ids.length} · ${LBf.cap[LBi]}`:`${LBi+1} / ${ids.length} · ${LBf.esn||''} · ${stgOf(LBf.eng,LBf.stg)?.name||''}`;$('lb').hidden=false}
+$('lbClose').onclick=()=>{$('lb').hidden=true};$('lb').addEventListener('click',e=>{if(e.target.id==='lb')$('lb').hidden=true});
+$('lbPrev').onclick=()=>{LBi=(LBi-1+LBf.photos.length)%LBf.photos.length;lbShow()};$('lbNext').onclick=()=>{LBi=(LBi+1)%LBf.photos.length;lbShow()};
+document.addEventListener('keydown',e=>{if($('lb').hidden)return;if(e.key==='Escape')$('lb').hidden=true;if(e.key==='ArrowLeft')$('lbPrev').click();if(e.key==='ArrowRight')$('lbNext').click()});
+function glyph(k){
+ const base='<path d="M14,78 L14,22 Q16,10 30,10 L126,14 L126,78 Z" fill="var(--zb)" fill-opacity=".55" stroke="var(--ink)" stroke-width="1.4"/>';
+ const D={
+  nick:'<path d="M14,40 L26,46 L14,52" fill="var(--bg)" stroke="var(--hot)" stroke-width="2"/>',
+  dent:'<path d="M14,36 Q30,46 14,58" fill="var(--bg)" stroke="var(--hot)" stroke-width="2"/><ellipse cx="22" cy="47" rx="5" ry="8" fill="var(--ink)" fill-opacity=".12"/>',
+  tear:'<path d="M14,42 L24,44 L20,47 L32,49 L22,52 L14,54" fill="var(--bg)" stroke="var(--hot)" stroke-width="2"/>',
+  crack:'<path d="M14,48 L30,46 L44,50 L58,47 L66,49" fill="none" stroke="var(--hot)" stroke-width="1.6"/>',
+  missing:'<path d="M14,22 Q16,10 30,10 L52,11" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/><path d="M14,40 L14,22 Q16,10 30,10 L52,11 L44,24 L30,28 L22,40 Z" fill="var(--bg)" stroke="var(--hot)" stroke-width="2"/>',
+  burn:'<ellipse cx="62" cy="46" rx="22" ry="15" fill="#3b2a1e" fill-opacity=".55"/><ellipse cx="62" cy="46" rx="13" ry="8" fill="#1d130d" fill-opacity=".7"/><ellipse cx="62" cy="46" rx="5" ry="4" fill="var(--bg)" stroke="var(--hot)" stroke-width="1.6"/>',
+  erosion:'<path d="M14,22 L14,78 L24,78 Q20,50 24,22 Z" fill="var(--hot)" fill-opacity=".35"/><path d="M24,22 Q20,50 24,78" fill="none" stroke="var(--hot)" stroke-width="1.6" stroke-dasharray="2 2"/>',
+  coating:'<path d="M40,30 Q60,22 82,32 Q92,48 76,62 Q56,70 42,58 Q32,44 40,30 Z" fill="#c9a26a" fill-opacity=".75" stroke="var(--hot)" stroke-width="1.6"/><text x="61" y="50" font-size="9" text-anchor="middle" fill="var(--ink)">base</text>',
+  curl:'<path d="M30,10 L126,14" stroke="var(--bg)" stroke-width="3"/><path d="M30,10 Q80,4 112,12 Q128,16 122,4" fill="none" stroke="var(--hot)" stroke-width="2.2"/>',
+  oxid:[...Array(24)].map((_,i)=>`<circle cx="${40+(i*37)%60}" cy="${26+(i*23)%44}" r="${1.5+(i%3)}" fill="#2a2d22" fill-opacity=".6"/>`).join(''),
+  deposit:[...Array(14)].map((_,i)=>`<circle cx="${36+(i*29)%70}" cy="${28+(i*17)%40}" r="${2.5+(i%3)}" fill="#c8b48a" stroke="var(--ink)" stroke-width=".6"/>`).join('')+'<circle cx="100" cy="40" r="3" fill="var(--bg)" stroke="var(--ink)"/><circle cx="100" cy="54" r="3" fill="#c8b48a" stroke="var(--hot)" stroke-width="1.4"/>',
+  dist:'<path d="M14,78 L14,22 Q16,10 30,10 L126,14 L126,78 Z" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/><path d="M14,78 Q8,50 18,22 Q22,10 36,12 Q80,22 126,12 L130,78 Z" fill="none" stroke="var(--hot)" stroke-width="2"/>'};
+ const lab={nick:'sharp V, material removed',dent:'smooth, no material lost',tear:'jagged, from an edge',crack:'thin line',missing:'piece gone',burn:'scorch / through hole',erosion:'edge thinned',coating:'coating gone, base shows',curl:'tip bent over',oxid:'dark pitted surface',deposit:'build-up, holes blocked',dist:'shape changed'}[k]||'';
+ return `<svg viewBox="0 0 140 96" role="img" aria-label="${esc(DMG[k][0])} schematic">${k==='dist'?'':base}${D[k]||''}<text x="70" y="92" font-size="9.5" text-anchor="middle" fill="var(--mut)">${esc(lab)}</text></svg>`;
+}
+S.gloss={};
+async function renderGloss(){
+ const canUp=S.canEdit&&!!assets&&!!db;
+ $('gloss').innerHTML=Object.keys(DMG).map(k=>{const ph=(S.gloss[k]?.photos||[]).filter(p=>/^[A-Za-z0-9_-]+$/.test(p.id||''));
+  return `<div class="gcard"><div class="gfig">${glyph(k)}</div><b>${esc(DMG[k][0])}</b><span>${esc(DMG[k][1])}</span>
+  ${ph.length?`<div class="gph">${ph.map((p,i)=>`<figure><button data-gph="${k}" data-i="${i}" aria-label="Open example photo"><img data-sid="${esc(p.id)}" src="${PURL(p.id)}" alt="${esc(DMG[k][0])} example" loading="lazy"></button>${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}${canUp?`<button class="gdel" data-gdel="${k}" data-i="${i}" aria-label="Remove photo">×</button>`:''}</figure>`).join('')}</div>`:''}
+  ${canUp?`<div class="gadd"><input id="gcap-${k}" placeholder="Caption (engine, stage, finding)"><label class="btn">Add example photo<input type="file" accept="image/jpeg,image/png" data-gup="${k}" hidden></label></div>`:''}</div>`}).join('');
+}
+$('gloss').addEventListener('click',async e=>{
+ const o=e.target.closest('[data-gph]');if(o){const ph=S.gloss[o.dataset.gph].photos;LBf={photos:ph.map(p=>p.id),cap:ph.map(p=>(DMG[o.dataset.gph][0])+(p.cap?' · '+p.cap:''))};LBi=+o.dataset.i;lbShow();return}
+ const d=e.target.closest('[data-gdel]');if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent='?';return}const k=d.dataset.gdel,ph=[...(S.gloss[k]?.photos||[])];const [rm]=ph.splice(+d.dataset.i,1);try{await db.doc('glossary/'+k).set({photos:ph});if(rm)assets.delete(rm.id).catch(()=>{})}catch(x){}}
+});
+$('gloss').addEventListener('change',async e=>{const inp=e.target.closest('[data-gup]');if(!inp||!inp.files[0])return;const k=inp.dataset.gup,lab=inp.parentElement;lab.firstChild.textContent='Uploading…';
+ try{const b=await shrink(inp.files[0]);const u=await assets.upload(b,{type:b.type==='image/png'?'image/png':'image/jpeg'});const ph=[...(S.gloss[k]?.photos||[]),{id:u.id,cap:($('gcap-'+k).value||'').trim().slice(0,120)}];await db.doc('glossary/'+k).set({photos:ph})}catch(x){lab.firstChild.textContent='Upload failed - retry';return}
+ inp.value='';});
+
+function reportChecks(r){
+ const E=[],W=[];
+ if(!S.cfg)E.push('Engine configuration not confirmed (Step 1).');
+ if(!S.stg)E.push('No stage selected.');
+ const m=readM();if(S.stg&&!Object.keys(m).length)E.push('No measurement entered.');
+ if(!$('r-tail').value.trim())E.push('Aircraft registration is missing.');
+ if(!$('r-esn').value.trim())E.push('ESN is missing.');
+ if(!r||!S.stg)return{E,W};
+ const part=$('f-part').value,dmg=$('f-dmg').value,zone=$('f-zone').value;
+ if(r.status==='na'){const TR=taskRef(S.eng,S.stg,part);W.push('No AMM limit in the library for this damage: evaluate it manually'+(TR?' against '+TR.t:' against the AMM')+' and record the AMM decision in the note.')}
+ if(zone==='all'&&S.limits.some(l=>l.eng===S.eng&&cfgMatch(l)&&String(l.stg).split('|').includes(S.stg)&&l.part===part&&String(l.dmg).split('|').includes(dmg)&&l.zone!=='all'))W.push('Location (zone) not selected: the AMM limits for this damage differ by zone. Select where the damage is.');
+ const mi=[...new Set((r.miss||[]).map(l=>l.meas))];
+ if(mi.length)W.push('The AMM limits also need: '+mi.map(k=>MEAS[k]||k).join(', ')+'. Enter '+(mi.length>1?'these measurements':'this measurement')+' or the result may be incomplete.');
+ const g=r.gov;
+ if(g){const tx=String(r.gt?.int||'');
+  if(/\(|\bif\b|only|max|not more than|per segment|per engine|blades/i.test(tx))W.push('Confirm the AMM conditions for this result: '+tx);
+  const n=String(g.note||'');
+  if(/separately|\bAND\b/.test(n))W.push('This limit has a second dimension or condition: '+n.replace(/\s*Verify against the AMM\.?/,'').slice(0,260));
+  if(/Conservative/i.test(n))W.push('The limit uses the strictest of several AMM cases; check the limit note in case a less strict case applies to this damage.');
+  if(/\bSB\b|PRE SB|POST SB/.test(n+' '+tx))W.push('The limit depends on Service Bulletin status: confirm the SB status of this engine.');
+  if(/FLIGHT HOURS|flight hours|\bhours\b/i.test(String(r.gt?.int||'')))W.push('The interval is in flight hours or cycles, whichever applies: record both in the follow-up.');
+ }
+ if(['warn','cis'].includes(r.status)&&!$('r-note').value.trim())W.push('Add the exact location (clock position, blade or vane number) in the note for follow-up.');
+ if(['warn','cis','bad'].includes(r.status)&&!PH.length)W.push('No photo attached: add a photo so the damage can be compared at the next inspection.');
+ if(r.status==='cis')W.push('CIS can be used only one time: plan the correction before the CIS limit ends (TASK 72-00-00-200-801-F00).');
+ return{E,W};
+}
+function refreshChecks(){
+ const box=$('chkBox');if(!box)return;const r=evaluate();const {E,W}=reportChecks(r);
+ if(!S.stg&&!S.cfg){box.hidden=true;return}
+ box.hidden=false;box.className='chk'+(E.length||W.length?'':' okc');
+ box.innerHTML=E.length||W.length?`<h4>Report check · ${E.length+W.length} open item(s)</h4><ul>${E.map(t=>`<li class="err">${esc(t)}</li>`).join('')}${W.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<h4>Report check · nothing missing for the AMM limits</h4>';
+}
+{const card=$('saveF').closest('section')||document;let tm;const go=()=>{clearTimeout(tm);tm=setTimeout(refreshChecks,120)};card.addEventListener('input',go);card.addEventListener('change',go);card.addEventListener('click',e=>{if(e.target.closest('.stg,[data-c],[data-z],.zref,#clearF,#e-cfm,#e-leap'))go()});document.addEventListener('click',e=>{if(e.target.closest('.stg,#cfgs,.seg'))go()})}
+$('saveF').onclick=async()=>{
+ const msg=$('saveMsg');const r=evaluate();
+ {const {E,W}=reportChecks(r);refreshChecks();
+  if(E.length){msg.textContent='Fix the items marked in red in the report check first.';return}
+  const sig=W.join('|');if(W.length&&S.ackChk!==sig){S.ackChk=sig;msg.textContent=`${W.length} open item(s) in the report check. Click Save finding again to save with these items noted on the record.`;return}
+  S.chkW=W}
+ if(!db){msg.textContent='The shared log is not available in this view.';return}
+ if(!S.cfg){msg.textContent='Confirm the engine configuration first (Step 1).';return}
+ if(!S.stg||!r){msg.textContent='Select a stage first.';return}
+ if(!$('r-esn').value.trim()){msg.textContent='Enter the ESN.';return}
+ const m=readM();if(!Object.keys(m).length){msg.textContent='Enter at least one measurement.';return}
+ const doc={eng:S.eng,cfg:S.cfg,stg:S.stg,part:$('f-part').value,dmg:$('f-dmg').value,zone:$('f-zone').value,m,unit:$('f-unit').value,status:r.status,ammref:r.ref||(r.refs||[]).join(' | '),upper:r.up||'',interval:r.interval||'',checks:S.chkW||[],photos:[],tail:$('r-tail').value.trim(),esn:$('r-esn').value.trim(),pos:$('r-pos').value,note:$('r-note').value.trim(),by:uid||'',at:new Date().toISOString()};
+ if(PH.length&&!assets){msg.textContent='Photo upload is not available for your access level; remove the photos or ask the coordinator.';return}
+ $('saveF').disabled=true;
+ try{for(let i=0;i<PH.length;i++){msg.textContent=`Uploading photo ${i+1} of ${PH.length}…`;const b=await shrink(PH[i].file);const u=await assets.upload(b,{type:'image/jpeg'});doc.photos.push(u.id)}}
+ catch(e){$('saveF').disabled=false;msg.textContent=e&&e.code==='too_large'?'A photo is over 20 MB.':e&&e.code==='quota_or_state'?'Photo storage is full; tell the coordinator.':'Photo upload failed, please try again.';return}
+ msg.textContent='Saving…';
+ try{await db.collection('findings').add(doc);msg.textContent='Finding saved'+(doc.photos.length?` with ${doc.photos.length} photo(s).`:'.');clearPhotos()}catch(e){msg.textContent=e&&e.code==='invalid_argument'?'You do not have permission to save; ask the coordinator for Contributor access.':'Could not save, please try again.'}
+ $('saveF').disabled=false;
+};
+if(window.__web)$('expBox').hidden=true;
+$('expBtn').onclick=async()=>{const out={v:1,limits:S.limits.map(({_id,...d})=>({id:_id,data:d})),glossary:Object.entries(S.gloss||{}).map(([id,d])=>({id,data:d})),findings:S.findings.map(({_id,...d})=>({id:_id,data:d}))};const t=JSON.stringify(out);
+ try{await navigator.clipboard.writeText(t);$('expMsg').textContent=`Copied: ${out.limits.length} limits, ${out.findings.length} findings, ${out.glossary.length} glossary entries. Paste it into Import backup in the web version.`}catch(e){$('expTxt').hidden=false;$('expTxt').value=t;$('expTxt').select();$('expMsg').textContent='Copy was blocked: select all text in the box below and copy it.'}};
+$('lSave').onclick=async()=>{
+ const o={};LF.forEach(k=>o[k]=$('l-'+k).value);const r=clean(o);
+ if(r.meas!=='any'&&!tiersOf(r).length){$('lMsg').textContent='Enter at least one limit value.';return}
+ if(!r.amm){$('lMsg').textContent='Enter the AMM task number.';return}
+ try{const ref=S.editId?db.collection('limits').doc(S.editId):db.collection('limits').doc();await ref.set(r);$('lMsg').textContent='Saved.';resetL()}catch(e){$('lMsg').textContent='Could not save.'}
+};
+$('lBody').addEventListener('click',async e=>{
+ const ed=e.target.closest('[data-edl]'),dl=e.target.closest('[data-dell]');
+ if(ed){const l=S.limits.find(x=>x._id===ed.dataset.edl);if(!l)return;S.editId=l._id;$('l-eng').value=l.eng;fillLStages();LF.forEach(k=>{if(k!=='eng')$('l-'+k).value=l[k]??(k==='cfg'?'all':'')});$('l-stg').value=l.stg;fillLParts();$('l-part').value=l.part;refreshLZones();$('l-zone').value=l.zone;$('lSave').textContent='Save changes';$('editor').scrollIntoView({behavior:'smooth'})}
+ if(dl){if(dl.dataset.sure){try{await db.collection('limits').doc(dl.dataset.dell).delete()}catch(x){}}else{dl.dataset.sure=1;dl.textContent='Sure?'}}
+});
+$('fBody').addEventListener('click',async e=>{
+ const ph=e.target.closest('[data-ph]');if(ph){LBf=S.findings.find(x=>x._id===ph.dataset.ph);if(LBf){LBi=+ph.dataset.i;lbShow()}return}
+ const d=e.target.closest('[data-delf]');if(!d)return;
+ if(d.dataset.sure){const f=S.findings.find(x=>x._id===d.dataset.delf);try{await db.collection('findings').doc(d.dataset.delf).delete();if(assets&&f)for(const id of f.photos||[]){try{await assets.delete(id)}catch(x){}}}catch(x){}}else{d.dataset.sure=1;d.textContent='Sure?'}});
+$('cpPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').textContent);$('cpPrompt').textContent='Copied'}catch(e){$('cpPrompt').textContent='Select the text and copy it'}};
+$('doImp').onclick=async()=>{
+ const m=$('impMsg');let arr;try{const t=$('imp').value.trim().replace(/^```(json)?|```$/g,'');arr=JSON.parse(t)}catch(e){m.textContent='Could not read the JSON.';return}
+ if(!Array.isArray(arr)){m.textContent='A JSON array is expected.';return}
+ let ok=0,bad=0;for(const o of arr){const r=clean(o);if(!valid(r)){bad++;continue}try{await db.collection('limits').doc().set(r);ok++}catch(e){bad++}}
+ m.textContent=`${ok} row(s) added${bad?`, ${bad} row(s) skipped (field values not recognised)`:''}.`;
+};
+
+renderGloss();drawCfg();drawStrip();evaluate();drawFindings();drawLimits();fillLStages();
+
+(async()=>{
+ try{user=await claude.use('user')}catch(e){user=null}
+ try{S.canEdit=user?!!(await user.canEdit()):false}catch(e){}
+ try{uid=user?await user.id():null}catch(e){}
+ $('editor').hidden=!S.canEdit;if(S.canEdit)$('libNote').textContent='As coordinator you can add, edit and delete limits here. Every row requires an AMM task number and revision.';
+ initDesk();
+ try{assets=await claude.use('assets')}catch(e){assets=null}
+ if(!assets){$('r-photo').disabled=true;$('phNote').textContent='Photo upload is not available for your access level. You can still view photos in the log.'}
+ try{db=await claude.use('db')}catch(e){db=null}
+ if(!db){$('fNote').textContent='The shared log is not available in this view; evaluation still works.';drawFindings();drawLimits();return}
+ const tm=setTimeout(()=>{$('libNote').textContent='Limit data cannot be reached right now; check your connection.'},10000);
+ db.collection('limits').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);S.limits=s.docs.map(d=>({...d.data(),_id:d.id}));drawLimits();drawStrip();if(S.stg)selectStage(S.stg);else evaluate()},()=>clearTimeout(tm));
+ db.collection('glossary').onSnapshot(s=>{const g={};s.docs.forEach(d=>g[d.id]=d.data());S.gloss=g;renderGloss()},()=>{});
+ db.collection('findings').orderBy('at','desc').limit(500).onSnapshot(s=>{S.findings=s.docs.map(d=>({...d.data(),_id:d.id}));drawFindings();drawStrip()},()=>{});
+ drawLimits();drawFindings();
+})();
+}
+</script>
+</body>
+</html>
