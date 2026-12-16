@@ -230,7 +230,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <script>window.SB_CONFIG={url:'https://temizbyqhcdgcvwkhwkz.supabase.co',key:'sb_publishable_m7KTkBAG62bnArhsRyo-Wg_rSV0kYGj'};</script>
 <script>/* Supabase adapter: gives the page the same claude.use() interface it has as a Claude artifact. */
 (function(){
-const CFG=window.SB_CONFIG;window.__web=true;
+const CFG=window.SB_CONFIG;window.__web=true;const FROM_LINK=/[?&]code=|access_token=|type=(magiclink|recovery|invite|signup)/.test(location.href);
 const sb=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
 window.__sb=sb;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -255,10 +255,10 @@ function gate(msg){
  const o=g.querySelector('#sbMsg'),mail=()=>g.querySelector('#sbMail').value.trim();
  g.querySelector('#sbForm').onsubmit=async e=>{e.preventDefault();o.textContent='Signing in…';
   const {error}=await sb.auth.signInWithPassword({email:mail(),password:g.querySelector('#sbPw').value});
-  if(error){o.textContent=/invalid/i.test(error.message)?'E-mail or password is wrong.':'Could not sign in: '+error.message;return}location.reload()};
+  if(error){o.textContent=/not confirmed/i.test(error.message)?'Your account is not activated yet. Ask the coordinator to activate it or to give you a new first password.':/invalid/i.test(error.message)?'E-mail or password is wrong. If you never set a password, ask the coordinator for a new first password.':/rate limit/i.test(error.message)?'Too many attempts. Wait a few minutes and try again.':'Could not sign in: '+error.message;return}location.reload()};
  g.querySelector('#sbLink').onclick=async()=>{if(!mail()){o.textContent='Enter your e-mail first.';return}o.textContent='Sending…';try{localStorage.setItem('bsi-pw-reset','1')}catch(e){}
   const {error}=await sb.auth.signInWithOtp({email:mail(),options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
-  o.textContent=error?'Could not send the link ('+error.message+'). Ask the coordinator to reset your password.':'Check your inbox and open the link on this device. Then set a new password.'};
+  o.textContent=error?(/rate limit/i.test(error.message)?'The e-mail limit is reached for now. Ask the coordinator for a new first password instead.':'Could not send the link ('+error.message+'). Ask the coordinator to reset your password.'):'Check your inbox and open the link on this device. Then set a new password.'};
 }
 function pwChange(){return new Promise(res=>{
  const g=document.createElement('div');g.id='sbGate';document.body.appendChild(g);
@@ -273,6 +273,7 @@ const ready=(async()=>{
  if(!session){gate();await new Promise(()=>{})}
  me=session.user;
  let rs=false;try{rs=localStorage.getItem('bsi-pw-reset')==='1';localStorage.removeItem('bsi-pw-reset')}catch(e){}
+ if(FROM_LINK)rs=true;
  if(me.user_metadata?.must_change||rs)await pwChange();
  const {data}=await sb.from('members').select('role').eq('user_id',me.id).maybeSingle();role=data?.role||null;
  if(!role){gate('Your account has no access yet. Ask the coordinator.');await sb.auth.signOut();await new Promise(()=>{})}
