@@ -277,8 +277,9 @@ const ready=(async()=>{
  if(me.user_metadata?.must_change||rs)await pwChange();
  const {data}=await sb.from('members').select('role').eq('user_id',me.id).maybeSingle();role=data?.role||null;
  if(!role){gate('Your account has no access yet. Ask the coordinator.');await sb.auth.signOut();await new Promise(()=>{})}
- const bar=document.createElement('div');bar.id='sbBar';bar.innerHTML=`<span>${esc(me.email)} · ${esc({view:'Viewer',interact:'Technician',admin:'Coordinator'}[role])}</span><button class="btn" id="sbOut">Sign out</button>`;
+ const bar=document.createElement('div');bar.id='sbBar';bar.innerHTML=`<span>${esc(me.email)} · ${esc({view:'Viewer',interact:'Technician',admin:'Coordinator'}[role])}</span>${role==='admin'?'<button class="btn pri" id="sbUsers">Users and access</button>':''}<button class="btn" id="sbOut">Sign out</button>`;
  document.body.prepend(bar);bar.querySelector('#sbOut').onclick=async()=>{await sb.auth.signOut();location.reload()};
+ {const u=bar.querySelector('#sbUsers');if(u)u.onclick=()=>{const a=document.getElementById('sbAdmin');if(!a)return;a.open=true;a.scrollIntoView({behavior:'smooth',block:'start'})}}
  if(role==='admin')setTimeout(adminPanel,0);
 })();
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.reload()});
@@ -329,7 +330,7 @@ window.claude={use:async n=>{if(!caps[n])throw new Error('unknown');return caps[
 
 /* ---------- coordinator panel: members, access, backup import ---------- */
 async function adminPanel(){
- const host=document.getElementById('editor');if(!host)return;
+ const host=document.querySelector('main')||document.body;
  const sec=document.createElement('details');sec.className='fold';sec.id='sbAdmin';
  sec.innerHTML=`<summary>Users and access (coordinator)<span class="hint"></span></summary><div class="fb">
  <p class="sub">Who can sign in: anyone with an e-mail on an allowed domain (they start as Technician), plus single addresses listed below. Change a person's role in the table.</p>
@@ -344,7 +345,7 @@ async function adminPanel(){
  <h4 style="margin:18px 0 6px">Import backup</h4><p class="sub">Paste the JSON copied with "Copy all data (JSON) for the web version" in the Claude version. Existing rows with the same id are replaced. Photos stay in the Claude version.</p>
  <textarea id="sbImp" rows="4" aria-label="Backup JSON"></textarea><div style="margin-top:8px"><button class="btn pri" id="sbImpGo">Import backup</button> <span id="sbImpMsg" class="sub"></span></div>
  </div>`;
- host.prepend(sec);
+ sec.style.cssText='margin:16px max(16px,calc((100% - 1240px)/2));background:var(--panel)';sec.open=false;const hdr=document.querySelector('header');(hdr&&hdr.parentNode===host?hdr:null)?hdr.after(sec):host.prepend(sec);
  const $=i=>sec.querySelector('#'+i);
  const RL={view:'Viewer',interact:'Technician',admin:'Coordinator'};
  const load=async()=>{
